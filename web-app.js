@@ -43,6 +43,52 @@
     }
   };
   if (document.querySelector('meta[name="game-release"]') && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    watchGameUpdates().catch(() => {});
+  }
+
+  async function watchGameUpdates() {
+    const workers = navigator.serviceWorker;
+    const registration = await workers.register('./sw.js', {updateViaCache:'none'});
+    const lobby = document.querySelector('#lobby');
+    let controller = workers.controller;
+    let needsReload = false;
+    let lastCheck = 0;
+
+    function updateInLobby() {
+      if (document.hidden || lobby.classList.contains('hidden') || dialog.open) return;
+      if (needsReload) {
+        location.reload();
+        return;
+      }
+      registration.waiting?.postMessage('activate-in-lobby');
+    }
+
+    function checkForRelease() {
+      if (document.hidden) return;
+      updateInLobby();
+      if (Date.now() - lastCheck < 60000) return;
+      lastCheck = Date.now();
+      registration.update().catch(() => {}); // Keep playing when offline.
+    }
+
+    workers.addEventListener('controllerchange', () => {
+      needsReload = Boolean(controller);
+      controller = workers.controller;
+      updateInLobby();
+    });
+    function watchDownload() {
+      const worker = registration.installing;
+      worker?.addEventListener('statechange', () => {
+        if (worker.state === 'installed') updateInLobby();
+      });
+    }
+    registration.addEventListener('updatefound', watchDownload);
+    watchDownload();
+    new MutationObserver(checkForRelease).observe(lobby, {attributes:true, attributeFilter:['class']});
+    dialog.addEventListener('close', updateInLobby);
+    document.addEventListener('visibilitychange', checkForRelease);
+    window.addEventListener('online', checkForRelease);
+    window.setInterval(checkForRelease, 60000);
+    checkForRelease();
   }
 })();

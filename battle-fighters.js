@@ -1,0 +1,148 @@
+'use strict';
+
+const battleFighters = (() => {
+  const gamer = new Image();
+  gamer.src = 'arcade-art/gamer.png';
+
+  const patch = new Image();
+  patch.src = 'icons/candy-goggles-pixel.png';
+  let patchedGamer;
+  // Cap and earcup centers in each 192px animation cell, in row-major order.
+  const gearCenters = [
+    [100,22,82,53],[104,23,88,53],[95,23,79,54],[104,22,89,54],
+    [87,27,71,60],[103,23,82,56],[79,23,64,58],[99,24,77,57],
+    [77,44,114,60],[93,41,130,59],[70,40,104,55],[95,41,133,58]
+  ];
+
+  function gamerSprite() {
+    if (patchedGamer) return patchedGamer;
+    if (!patch.naturalWidth || !gamer.naturalWidth) return gamer;
+    const sheet = document.createElement('canvas');
+    sheet.width = gamer.naturalWidth;
+    sheet.height = gamer.naturalHeight;
+    const ink = sheet.getContext('2d');
+    ink.drawImage(gamer, 0, 0);
+    ink.imageSmoothingEnabled = false;
+    function sew(x,y,width,height,angle,cloth) {
+      ink.save();
+      ink.translate(x,y);
+      ink.rotate(angle);
+      ink.fillStyle=cloth;
+      ink.beginPath();
+      ink.roundRect(-width/2,-height/2,width,height,2);
+      ink.fill();
+      ink.drawImage(patch,-width/2+1,-height/2+1,width-2,height-2);
+      ink.restore();
+    }
+    gearCenters.forEach(([capX,capY,earX,earY],frame)=>{
+      const x=frame%4*192, y=Math.floor(frame/4)*192;
+      sew(x+capX,y+capY,21,13,frame<8?-.38:-.12,'#852483');
+      sew(x+earX,y+earY,14,13,frame<8?-.28:-.12,'#332136');
+    });
+    patchedGamer = sheet;
+    return sheet;
+  }
+
+  function load(path) {
+    const image = new Image();
+    image.src = path;
+    return image;
+  }
+
+  // One entry enables this fighter for every player and rival on every map.
+  // Normal sheets: 4 poses × 3 directions. Vehicles: 3 directions in one row.
+  const roster = {
+    agent: {image:load('fighter-art/agent.png')},
+    commander: {image:load('fighter-art/commander.png')},
+    principal: {image:load('fighter-art/principal.png')},
+    jack: {image:load('fighter-art/jack.png')},
+    chuck: {image:load('fighter-art/chuck.png')},
+    hank: {image:load('fighter-art/hank.png')},
+    pizzeria: {image:load('fighter-art/pizzeria.png')},
+    banana: {image:load('fighter-art/banana.png?v=4')},
+    teacher: {image:load('fighter-art/teacher.png?v=2')},
+    bob: {image:load('fighter-art/bob-running.png')},
+    dude: {image:load('fighter-art/dude.png')},
+    army: {image:load('fighter-art/army.png')},
+    gummy: {image:load('backyard-art/gummy.png')},
+    soldier: {image:load('fairgrounds-art/soldier.png')},
+    gamer: {image:gamer, sheet:gamerSprite},
+    cat: {image:load('basement-art/cat.png')},
+    tank: {image:load('fighter-art/pilot.png')},
+  };
+  const agentBazooka = {image:load('fighter-art/agent-bazooka.png')};
+  const soldierMech = {vehicle:true, image:load('fairgrounds-art/mech.png')};
+  const tankVehicle = {vehicle:true, image:load('fighter-art/tanky.png')};
+
+  function appearance(actor, kind, isPlayer) {
+    let art = roster[kind];
+    if (kind==='agent' && actor.jawbreakers>0) art=agentBazooka;
+    if (kind==='soldier' && (isPlayer ? mech : actor.mech)>0) art=soldierMech;
+    if (kind==='tank' && (!isPlayer || tankMode)) art=tankVehicle;
+    return art && art.image.complete && art.image.naturalWidth>0 ? art : null;
+  }
+
+  const fighterScale = .57;
+
+  function muzzle(actor, kind) {
+    const vertical = Math.sin(actor.angle);
+    const side = Math.cos(actor.angle) < 0 ? -1 : 1;
+    const dx = fighterScale * side * (kind === 'soldier' ? 37 : vertical < -.42 ? 24 : 35);
+    const dy = fighterScale * (vertical < -.42 ? -61 : vertical > .42 ? -41 : -48);
+    // Pull the launch point in if the painted barrel overlaps solid cover.
+    const steps = Math.ceil(Math.hypot(dx, dy) / 4);
+    let origin = {x: actor.x, y: actor.y};
+    for (let step = 1; step <= steps; step++) {
+      const x = actor.x + dx * step / steps, y = actor.y + dy * step / steps;
+      if (x < 4 || x > map.width-4 || y < 4 || y > map.height-4 ||
+          map.walls.some(wall => circleRect(x, y, 4, wall))) break;
+      origin = {x, y};
+    }
+    return origin;
+  }
+
+  function draw(actor, isPlayer, kind, art, sizeScale = 1) {
+    const walking = time - (actor.lastWalk ?? -1) < .12;
+    const freeRun = isPlayer && walking && !mouse.down && Math.hypot(aimTouch.x,aimTouch.y)<.2;
+    const angle = freeRun ? actor.walkAngle : (actor.angle ?? 0);
+    const vertical = Math.sin(angle);
+    const row = vertical < -.42 ? 2 : vertical > .42 ? 1 : 0;
+    const phase = actor.walkPhase || 0;
+    const col = kind==='gamer' && time-(actor.lastThrow??-1)<.15 ? 2 : walking ? [1,2,3,2][Math.floor(phase * 2 / Math.PI) % 4] : 0;
+    const vehicle = art.vehicle === true;
+    const size = fighterScale * (vehicle ? 133 : 112);
+    const image = art.sheet ? art.sheet() : art.image;
+    ctx.save();
+    ctx.translate(actor.x + (actor.stun > 0 ? Math.sin(time*45)*3 : 0), actor.y);
+    ctx.scale(sizeScale,sizeScale);
+    ctx.fillStyle = 'rgba(39,56,20,.3)';
+    ctx.beginPath();
+    ctx.ellipse(5, 3, 20, 7, -.12, 0, Math.PI*2);
+    ctx.fill();
+    if (isPlayer || actor === controlled) {
+      ctx.strokeStyle = actor === controlled || enemyControl>0 ? '#d3b0ff' : '#a5f4d0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 24, 11, 0, 0, Math.PI*2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = grassAt(actor) >= 0 ? .83 : 1;
+    ctx.scale(Math.cos(angle)<0 ? -1 : 1, 1);
+    if (actor.hit>0) ctx.filter = 'brightness(1.5)';
+    if (vehicle && walking) ctx.rotate(Math.sin(phase)*.025);
+    const sx = (vehicle ? row : col) * 192, sy = vehicle ? 0 : row*192;
+    if (teamBattle.active) teamBattle.drawOutline(image,sx,sy,192,192,size,-size+8*fighterScale,sideOf(actor));
+    ctx.drawImage(image,sx,sy,192,192,-size/2,-size+8*fighterScale,size,size);
+    ctx.restore();
+    if ((kind==='tank' && actor.shieldUntil>time) || actor===controlled || (isPlayer && enemyControl>0)) {
+      ctx.save();
+      ctx.strokeStyle=actor===controlled ? '#d7b0ff' : '#9df3f1';
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.ellipse(actor.x,actor.y-size*.42,size*.51,size*.52,0,0,Math.PI*2);
+      ctx.stroke();ctx.restore();
+    }
+  }
+
+  return {appearance, draw, muzzle, fighterScale};
+})();

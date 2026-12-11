@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Gummy’s Meteor Mayhem",
+  "short_name": "Meteor Mayhem",
+  "description": "Choose a candy hero and brawl in eight arenas.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#194c52",
+  "theme_color": "#1c3040",
+  "icons": [
+    {"src":"icons/candy-meteor-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"icons/candy-meteor.png","sizes":"512x512","type":"image/png"}
+  ]
+}

@@ -64,8 +64,8 @@
 .pack-offer .offer-bottom p{margin:0 0 9px;color:#fff0d5}
 #buyCharacterPack:disabled{cursor:default;background:#d8c7a9;color:#594b37;border-color:#e2d5c1}
 .pack-reveal{display:none}
-.box-scene[data-tier="pack"] .lunchbox-reveal{display:none}
-.box-scene[data-tier="pack"] .pack-reveal{position:relative;display:grid;place-items:center}
+.box-scene[data-tier="pack"] .lunchbox-reveal,.box-scene.opened.hero-reward .lunchbox-reveal{display:none}
+.box-scene[data-tier="pack"] .pack-reveal,.box-scene.opened.hero-reward .pack-reveal{position:relative;display:grid;place-items:center}
 .pack-reveal .pack-wrapper{height:180px}
 #packRewardPortrait{display:none;width:186px;height:186px;border:3px solid #ffe68c;border-radius:14px}
 .opened .pack-reveal .pack-wrapper{display:none}

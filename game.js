@@ -254,10 +254,32 @@ $('#openBox').onclick=()=>{
   }
   // Keep the existing two-to-one split between coins and gems on non-hero rolls.
   const roll = Math.random(), currencyChance = (100 - box.heroPercent) / 100;
-  let msg, currency;
+  let msg, currency, newHero;
   if (roll < currencyChance * 2 / 3) { progress.coins += 50; msg = '50 coins!'; currency = 'coin'; }
   else if (roll < currencyChance) { progress.gems += 5; msg = '5 gems!'; currency = 'gem'; }
-  else {let weights={Rare:55,'Super Rare':41,Epic:27,Legendary:15},tiers=Object.keys(weights).filter(r=>HERO_TYPES.some(h=>HERO_RARITY[h]===r&&!progress.unlocked.includes(h)));if(!tiers.length){progress.coins+=50;currency='coin';msg='All heroes unlocked: 50 bonus coins!'}else{let total=tiers.reduce((n,r)=>n+weights[r],0),pick=Math.random()*total,tier=tiers.find(r=>(pick-=weights[r])<0)||tiers[tiers.length-1],pool=HERO_TYPES.filter(h=>HERO_RARITY[h]===tier&&!progress.unlocked.includes(h)),unlocked=pool[Math.floor(Math.random()*pool.length)];progress.unlocked.push(unlocked);let button=document.querySelector('[data-hero="'+unlocked+'"]');msg='New '+tier+' hero unlocked: '+button.querySelector('strong').textContent+'!'}}let saved=saveProgress();refreshShop(msg+(saved?'':' Progress could not be saved in this browser.'));showBoxScene(msg,selectedBox,undefined,currency)};$('#promoForm').addEventListener('submit',async event=>{event.preventDefault();let input=$('#promoInput'),code=input.value.trim().toUpperCase().replace(/\s+/g,'');if(!code){$('#promoMessage').textContent='Enter a promo code first.';return}if(code==='WELCOMESEVENTHREETWO')code='WELCOME732';if(code==='CATSEVENTHREEFIFTYTWO')code='CAT7352';if(!['BOX399','WELCOME732','CAT7352'].includes(code)){
+  else {
+    const missing = HERO_TYPES.filter(kind => !progress.unlocked.includes(kind));
+    const weights = {Rare:55,'Super Rare':41,Epic:27,Legendary:15};
+    const tiers = Object.keys(weights).filter(rarity => missing.some(kind => HERO_RARITY[kind]===rarity));
+    if (!tiers.length) {
+      progress.coins += 50;
+      currency = 'coin';
+      msg = 'All heroes unlocked: 50 bonus coins!';
+    } else {
+      let pick = Math.random()*tiers.reduce((total,rarity) => total+weights[rarity],0);
+      const tier = tiers.find(rarity => (pick-=weights[rarity])<0) || tiers[tiers.length-1];
+      const pool = missing.filter(kind => HERO_RARITY[kind]===tier);
+      newHero = pool[Math.floor(Math.random()*pool.length)];
+      progress.unlocked.push(newHero);
+      const name = document.querySelector('[data-hero="'+newHero+'"] strong').textContent;
+      msg = 'New '+tier+' hero unlocked: '+name+'!';
+    }
+  }
+  const saved = saveProgress();
+  refreshShop(msg+(saved?'':' Progress could not be saved in this browser.'));
+  showBoxScene(msg,selectedBox,newHero,currency);
+};
+$('#promoForm').addEventListener('submit',async event=>{event.preventDefault();let input=$('#promoInput'),code=input.value.trim().toUpperCase().replace(/\s+/g,'');if(!code){$('#promoMessage').textContent='Enter a promo code first.';return}if(code==='WELCOMESEVENTHREETWO')code='WELCOME732';if(code==='CATSEVENTHREEFIFTYTWO')code='CAT7352';if(!['BOX399','WELCOME732','CAT7352'].includes(code)){
   if (await localTester.matches(code)) {
     const missing = HERO_TYPES.filter(kind => !progress.unlocked.includes(kind));
     if (missing.length) {
@@ -284,7 +306,8 @@ $('#promoMessage').textContent='That code is not recognized. Check it and try ag
   rewardShowing = true;
   scene.dataset.tier = tier;
   $('#boxRevealTier').textContent = pack ? 'CHARACTER PACK' : lunchboxes[tier].name.toUpperCase()+' LUNCHBOX';
-  if (pack) $('#packRewardPortrait').src = rosterPortraitUrl(newHero);
+  scene.classList.toggle('hero-reward', Boolean(newHero));
+  if (newHero) $('#packRewardPortrait').src = rosterPortraitUrl(newHero);
   scene.classList.remove('opened');
   $('#boxSubtitle').textContent = pack ? 'OPENING YOUR PACK...' : 'OPENING YOUR LUNCHBOX...';
   $('#boxReward').textContent = '';
@@ -293,7 +316,7 @@ $('#promoMessage').textContent='That code is not recognized. Check it and try ag
   scene.classList.remove('hidden');
   setTimeout(() => {
     scene.classList.add('opened');
-    $('#boxSubtitle').textContent = pack || message.startsWith('New ') ? 'NEW HERO!' : 'YOU GOT';
+    $('#boxSubtitle').textContent = newHero ? 'NEW HERO!' : 'YOU GOT';
     $('#boxReward').dataset.currency = currency;
     $('#boxReward').textContent = message;
     button.classList.remove('hidden');

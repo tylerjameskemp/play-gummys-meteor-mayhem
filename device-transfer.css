@@ -1,0 +1,20 @@
+.lobby-tools {flex-wrap:wrap;}
+
+#transferDialog {
+  width:min(385px,92vw);max-height:90vh;overflow:auto;padding:18px;
+  background:#20306f;color:#fff6d9;border:3px solid #111635;border-radius:14px;
+}
+#transferDialog::backdrop {background:#11182fc4;}
+#transferDialog h2 {margin:0;color:inherit;font:900 24px system-ui;text-shadow:none;transform:none;}
+#transferDialog p {font:14px/1.4 system-ui;margin:9px 0;}
+#transferDialog button {
+  min-height:44px;padding:5px 12px;border:2px solid #151737;border-radius:9px;
+  background:#ffe080;color:#251b41;font:800 14px system-ui;
+}
+#transferDialog button:disabled {opacity:.55;}
+#transferQr {display:block;width:min(230px,100%);height:auto;aspect-ratio:1;margin:12px auto;background:white;}
+#transferQrSection {text-align:center;}
+#receiveTransfer {border-top:1px solid #fff6d96b;margin-top:13px;padding-top:12px;}
+#transferLinkInput {width:100%;margin:6px 0;padding:7px;border-radius:6px;font-size:16px;}
+#transferStatus {min-height:1.4em;color:#fff2b0;}
+#transferDone {margin-top:8px;}

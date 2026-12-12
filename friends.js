@@ -60,6 +60,44 @@ const gummyFriends = (() => {
     return value;
   }
 
+  async function requestTransfer(action, data) {
+    if (!browserOnline) throw Error('Open the official game to transfer your save.');
+    const token = await accessToken();
+    const headers = {apikey:key,'Content-Type':'application/json'};
+    if (token) headers.Authorization = 'Bearer '+token;
+    const response = await fetch(host+'/functions/v1/gummy-device-transfer',{
+      method:'POST',headers,body:JSON.stringify({action,...data})
+    });
+    const value = await response.json();
+    if (!response.ok) throw Error(value.error || 'Transfer is unavailable right now.');
+    return value;
+  }
+
+  async function claimTransfer(code) {
+    const result = await requestTransfer('claim',{code});
+    if (!result.progress || (!session && !result.session)) throw Error('Could not read the transferred save.');
+    const previous = progress;
+    progress = result.progress;
+    if (!saveProgress()) {
+      progress = previous;
+      throw Error('This browser could not save your progress. Make a new code and try another browser.');
+    }
+    if (result.session) {
+      try {
+        localStorage.setItem(storageKey,JSON.stringify(result.session));
+        session = result.session;
+      } catch {
+        progress = previous;
+        saveProgress();
+        throw Error('This browser could not save your account. Make a new code and try another browser.');
+      }
+    }
+    if (!progress.unlocked.includes(hero)) hero='gummy';
+    refreshShop();
+    showAccount();
+    syncInBackground();
+  }
+
   function showAccount() {
     signup.hidden=!!session;
     signedIn.hidden=!session;
@@ -225,7 +263,7 @@ const gummyFriends = (() => {
     act({currentTarget:search.querySelector('[type=submit]')},async()=>showSearch(await api('find',{username:search.elements.friend.value})));
   });
   showAccount();
-  if (browserOnline && navigator.onLine && !session) {
+  if (browserOnline && navigator.onLine && !session && !location.hash.startsWith('#connect=')) {
     try { if (!localStorage.getItem(skipKey)) dialog.showModal(); } catch {}
   }
   function syncInBackground(){sync().catch(()=>{});}
@@ -233,5 +271,6 @@ const gummyFriends = (() => {
   document.addEventListener('visibilitychange',syncInBackground);
   setInterval(syncInBackground,5000);
   syncInBackground();
-  return {refresh:syncInBackground};
+  return {refresh:syncInBackground,hasAccount:()=>Boolean(session),claimTransfer,
+    createTransfer:gameSave=>requestTransfer('create',{progress:gameSave})};
 })();

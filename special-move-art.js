@@ -40,6 +40,14 @@ const moveArt = (() => {
   mark(-4,7,2,4,'#ffb0a7'); mark(-10,18.6,2.6,1,'#ffc3b2');
 
   function throwBear(g) {
+    if (g.attachedTo) {
+      ctx.save();
+      ctx.translate(g.x+14,g.y-27);
+      ctx.rotate(.18);
+      ctx.drawImage(bear,-13,-16,26,32);
+      ctx.restore();
+      return;
+    }
     const age = Math.max(0, 2-g.t);
     const hop = 12*Math.abs(Math.sin(age*Math.PI));
     ctx.save();

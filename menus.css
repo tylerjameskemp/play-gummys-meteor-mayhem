@@ -118,10 +118,14 @@
 
 .mode-choice {display:flex;align-items:center;gap:12px;margin:12px 0;color:#ffe39c;font:bold 13px system-ui;}
 .mode-choice select {font:800 16px system-ui;color:#fff4d0;background:#194658;border:2px solid #f3c74f;border-radius:8px;padding:5px 12px;}
-#teamScore {margin-left:auto;text-align:center;color:white;background:#173747;border:2px solid #13303d;border-radius:9px;overflow:hidden;flex-shrink:0;}
-#teamScore>div {display:flex;font:800 15px system-ui;}
-#teamScore span {flex:1;padding:2px 8px;}
-#teamScore .blue-score {background:#1164ac;}
+:is(#teamScore,#squadStatus) {margin-left:auto;text-align:center;color:white;background:#173747;border:2px solid #13303d;border-radius:9px;overflow:hidden;flex-shrink:0;}
+:is(#teamScore,#squadStatus)>div {display:flex;font:800 15px system-ui;}
+:is(#teamScore,#squadStatus) span {flex:1;padding:2px 8px;}
+:is(#teamScore,#squadStatus) .blue-score {background:#1164ac;}
 #teamScore .red-score {background:#b32740;}
-#teamScore small {display:block;padding:2px 6px;font:700 10px system-ui;}
-@media(max-width:540px) { .top:has(#teamScore:not(.hidden)) {gap:6px;} .top:has(#teamScore:not(.hidden)) .brand {display:none;} }
+#squadStatus .squads-score {background:#5e4178;}
+:is(#teamScore,#squadStatus) small {display:block;padding:2px 6px;font:700 10px system-ui;}
+@media(max-width:540px) {
+  .top:has(:is(#teamScore,#squadStatus):not(.hidden)) {gap:6px;}
+  .top:has(:is(#teamScore,#squadStatus):not(.hidden)) .brand {display:none;}
+}

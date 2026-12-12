@@ -9,10 +9,10 @@ const arenaOverview = (() => {
   const message = $('#arenaMessage');
   const focus = {x:0,y:0};
   const pingDuration = 6000;
-  let watching=false, roundEnded=false, choosingPing=false, gesture, marked, nextPing=0, serial=0, route;
+  let watching=false, choosingPing=false, gesture, marked, nextPing=0, serial=0, route;
 
   function reset() {
-    watching=roundEnded=choosingPing=false;
+    watching=choosingPing=false;
     gesture=marked=route=null;
     nextPing=0;
     $('#app').classList.remove('spectating','choosing-ping');
@@ -40,11 +40,6 @@ const arenaOverview = (() => {
     $('#spectatorResult').hidden=teamBattle.active;
     pingButton.hidden=true;
     $('#spectatorMessage').textContent='Spectating';
-  }
-
-  function endRound() {
-    roundEnded=true;
-    $('#spectatorMessage').textContent='Brawl over';
   }
 
   function squadEliminated() {
@@ -339,7 +334,7 @@ const arenaOverview = (() => {
     ctx.restore();
   }
 
-  return {reset,watch,endRound,squadEliminated,focus,update,pointerDown,pointerMove,pointerEnd,pingFighter,sharedMark,
-    receiveMark,pingTarget,approachPing,drawMap,drawMark,get watching(){return watching;},get roundEnded(){return roundEnded;},
+  return {reset,watch,squadEliminated,focus,update,pointerDown,pointerMove,pointerEnd,pingFighter,sharedMark,
+    receiveMark,pingTarget,approachPing,drawMap,drawMark,get watching(){return watching;},
     get choosingPing(){return choosingPing;}};
 })();

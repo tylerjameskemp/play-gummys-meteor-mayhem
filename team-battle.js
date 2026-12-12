@@ -121,10 +121,11 @@ const teamBattle = (() => {
       if (actor.hp > 0) standing.add(home.side);
     }
     updateSurvival(standing.size);
+    if (standing.size <= 1) {
+      finishSurvival(standing.has(0));
+      return;
+    }
     if (!standing.has(0)) arenaOverview.squadEliminated();
-    if (standing.size > 1) return;
-    if (standing.has(0)) finishSurvival(true);
-    else if (arenaOverview.watching) arenaOverview.endRound();
   }
 
   function finishSurvival(won) {

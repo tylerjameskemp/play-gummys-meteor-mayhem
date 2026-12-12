@@ -67,6 +67,7 @@ const battleFighters = (() => {
       run:load('fighter-art/zen-run.png')
     },
     vampire: {image:load('fighter-art/vampire.png'), run:load('fighter-art/vampire-run.png'), mirrorStrideRows:[2]},
+    bomber: {image:load('fighter-art/bomber.png'), run:load('fighter-art/bomber-run.png'), mirrorStrideRows:[1,2]},
     bob: {image:load('fighter-art/bob-running.png')},
     dude: {image:load('fighter-art/dude.png')},
     army: {image:load('fighter-art/army.png')},
@@ -111,10 +112,12 @@ const battleFighters = (() => {
     const walking = time - (actor.lastWalk ?? -1) < .12;
     const zen = kind==='zen';
     const isVampire = kind==='vampire';
+    const isBomber = kind==='bomber';
     const bat = isVampire && vampire.flying(actor);
     const pose = zen ? zenSensei.pose(actor,walking) : 0;
     const usingSuper = (zen && zenSensei.busy(actor)) || (isVampire && vampire.busy(actor));
-    const attackAngle = zen && actor.zenStrikeUntil>time ? actor.zenAttackAngle : isVampire && actor.vampireBiteUntil>time ? actor.vampireBiteAngle : undefined;
+    const attackAngle = zen && actor.zenStrikeUntil>time ? actor.zenAttackAngle : isVampire && actor.vampireBiteUntil>time ? actor.vampireBiteAngle :
+      isBomber && actor.bomberThrowUntil>time ? actor.bomberAngle : undefined;
     const running = walking && art.run?.naturalWidth>0 && !usingSuper && attackAngle===undefined;
     const freeRun = isPlayer && walking && !mouse.down && Math.hypot(aimTouch.x,aimTouch.y)<.2 && !usingSuper;
     const angle = attackAngle ?? (running || freeRun ? actor.walkAngle : actor.angle ?? 0);
@@ -148,7 +151,7 @@ const battleFighters = (() => {
     ctx.scale(facingLeft || mirrorContact ? -1 : 1, 1);
     if (actor.hit>0) ctx.filter = 'brightness(1.5)';
     if (vehicle && walking) ctx.rotate(Math.sin(phase)*.025);
-    const atlasPose = isVampire ? vampire.pose(actor,walking) : zen ? pose : undefined;
+    const atlasPose = isVampire ? vampire.pose(actor,walking) : isBomber ? bomber.pose(actor,walking) : zen ? pose : undefined;
     const sx = (running ? stride : turning ? Number(vertical<0) : atlasPose!==undefined ? atlasPose%3 : vehicle ? row : col)*192;
     const sy = (running ? row : turning ? pose-4 : atlasPose!==undefined ? Math.floor(atlasPose/3) : vehicle ? 0 : row)*192;
     const flightLift = bat ? 17+2*Math.sin(time*25) : 0;

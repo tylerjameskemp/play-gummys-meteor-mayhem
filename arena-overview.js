@@ -9,15 +9,15 @@ const arenaOverview = (() => {
   const message = $('#arenaMessage');
   const focus = {x:0,y:0};
   const pingDuration = 6000;
-  let watching=false, roundEnded=false, choosingPing=false, gesture, marked, nextPing=0, serial=0;
+  let watching=false, roundEnded=false, choosingPing=false, gesture, marked, nextPing=0, serial=0, route;
 
   function reset() {
     watching=roundEnded=choosingPing=false;
-    gesture=marked=null;
+    gesture=marked=route=null;
     nextPing=0;
     $('#app').classList.remove('spectating','choosing-ping');
     spectator.hidden=true;
-    pingButton.hidden=!teamBattle.active;
+    pingButton.hidden=false;
     pingButton.setAttribute('aria-pressed','false');
     message.textContent='';
   }
@@ -58,16 +58,20 @@ const arenaOverview = (() => {
     if (on) {
       mouse.down=false;
       resetTouchPads();
-      message.textContent='Tap an enemy to mark them.';
-    } else message.textContent='';
+      message.textContent='Tap a fighter or tap yourself.';
+    } else showPingMessage();
+  }
+
+  function showPingMessage() {
+    const pinged=marked && (marked.actor===player || (friendMatch.guest && marked.targetId===player.brawlId));
+    message.textContent=pinged?'You’re pinged! AI fighters are coming for you.':marked?'AI fighters are moving to the ping.':'';
   }
 
   function clearExpired(now) {
     if (!marked) return;
-    if (marked.until<=now || marked.actor?.hp<=0 || marked.actor?.spawnUntil>time ||
-        (marked.actor && sideOf(marked.actor)===0)) {
+    if (marked.until<=now || marked.actor?.hp<=0 || marked.actor?.spawnUntil>time) {
       marked=null;
-      message.textContent='';
+      if(!choosingPing)showPingMessage();
     } else if (marked.actor) {
       marked.x=marked.actor.x;
       marked.y=marked.actor.y;
@@ -86,13 +90,13 @@ const arenaOverview = (() => {
   }
 
   function showMark(actor) {
-    marked={actor,x:actor.x,y:actor.y,until:performance.now()+pingDuration,id:++serial};
-    message.textContent=teamBattle.active?'Enemy marked for your team.':'Enemy marked.';
+    marked={actor,targetId:actor.brawlId,x:actor.x,y:actor.y,until:performance.now()+pingDuration,id:++serial};
+    if(!choosingPing)showPingMessage();
   }
 
-  function markEnemy(actor,viewer=player) {
-    if (state!=='playing'||!actor||actor.hp<=0||sideOf(actor)===0) return false;
-    if (viewer.hp>0 && grassAt(actor)>=0) return false;
+  function pingFighter(actor,viewer=player) {
+    if (state!=='playing'||!actor||actor.hp<=0||actor.spawnUntil>time) return false;
+    if (viewer.hp>0 && sideOf(actor)!==sideOf(viewer) && grassAt(actor)>=0) return false;
     const now=performance.now();
     if (now<nextPing) return false;
     if (friendMatch.guest) {
@@ -107,12 +111,12 @@ const arenaOverview = (() => {
 
   function sharedMark() {
     if (!marked) return null;
-    return {id:marked.id,x:marked.x,y:marked.y,remaining:Math.max(0,marked.until-performance.now())};
+    return {id:marked.id,targetId:marked.targetId,x:marked.x,y:marked.y,remaining:Math.max(0,marked.until-performance.now())};
   }
 
   function receiveMark(mark) {
     if (!mark || !Number.isFinite(mark.x) || !Number.isFinite(mark.y) || !(mark.remaining>0)) {
-      if (marked && !marked.actor) {marked=null;message.textContent='';}
+      if (marked && !marked.actor) {marked=null;if(!choosingPing)showPingMessage();}
       return;
     }
     if (marked?.id===mark.id && !marked.actor) {
@@ -120,13 +124,78 @@ const arenaOverview = (() => {
       marked.y=mark.y;
       return;
     }
-    marked={x:mark.x,y:mark.y,id:mark.id,until:performance.now()+Math.min(mark.remaining,pingDuration)};
-    message.textContent='Enemy marked for your team.';
+    marked={x:mark.x,y:mark.y,id:mark.id,targetId:mark.targetId,until:performance.now()+Math.min(mark.remaining,pingDuration)};
+    if(!choosingPing)showPingMessage();
   }
 
-  function markedEnemy(actor) {
-    if (sideOf(actor)!==0 || !marked?.actor || marked.actor.hp<=0 || marked.actor.spawnUntil>time || sideOf(marked.actor)===0) return null;
-    return marked.actor;
+  function pingTarget(actor) {
+    const target=marked?.actor;
+    return target && target!==actor && target.hp>0 && !(target.spawnUntil>time) ? target : null;
+  }
+
+  function routeGrid() {
+    const columns=Math.ceil(map.width/36), rows=Math.ceil(map.height/36);
+    const width=map.width/columns, height=map.height/rows;
+    const cells=Array.from({length:columns*rows},(_,index)=>({
+      x:(index%columns+.5)*width,y:(Math.floor(index/columns)+.5)*height
+    }));
+    const open=cells.map(cell=>!map.walls.some(wall=>circleRect(cell.x,cell.y,19,wall)));
+    return {columns,rows,cells,open,width,height,goal:-1,steps:[]};
+  }
+
+  function gridCell(point,{columns,rows,width,height}) {
+    return clamp(Math.floor(point.y/height),0,rows-1)*columns+clamp(Math.floor(point.x/width),0,columns-1);
+  }
+
+  function adjacent(cell,{columns,rows}) {
+    const x=cell%columns;
+    const neighbors=[];
+    if(x>0)neighbors.push(cell-1);
+    if(x<columns-1)neighbors.push(cell+1);
+    if(cell>=columns)neighbors.push(cell-columns);
+    if(cell<columns*(rows-1))neighbors.push(cell+columns);
+    return neighbors;
+  }
+
+  function pingWaypoint(actor,target) {
+    route ??= routeGrid();
+    const {cells,open}=route;
+    const goal=gridCell(target,route);
+    if(goal!==route.goal) {
+      const steps=new Float32Array(cells.length).fill(Infinity);
+      const queue=open[goal]?[goal]:adjacent(goal,route).filter(cell=>open[cell]);
+      for(const cell of queue)steps[cell]=0;
+      // One search outward from the ping gives every AI a route around the same cover.
+      for(let i=0;i<queue.length;i++) {
+        const cell=queue[i];
+        for(const neighbor of adjacent(cell,route)) {
+          if(!open[neighbor]||steps[neighbor]!==Infinity)continue;
+          steps[neighbor]=steps[cell]+1;
+          queue.push(neighbor);
+        }
+      }
+      Object.assign(route,{goal,steps});
+    }
+    const cell=gridCell(actor,route);
+    let best=cell, cost=route.steps[cell];
+    for(const neighbor of adjacent(cell,route)) {
+      if(route.steps[neighbor]>=cost||!clearArenaPath(actor,cells[neighbor],actor.r))continue;
+      best=neighbor;
+      cost=route.steps[neighbor];
+    }
+    return Number.isFinite(cost)?cells[best]:target;
+  }
+
+  function approachPing(actor,target,stopDistance,speed,dt) {
+    if(actor.webTimer>0)return;
+    const gap=dist(actor,target);
+    if(gap<=stopDistance && clearArenaPath(actor,target))return;
+    const direct=clearArenaPath(actor,target,actor.r);
+    const next=direct?target:pingWaypoint(actor,target);
+    const travel=Math.min(speed*dt*(inEnemyPuddle(actor)?.75:1),direct?gap-stopDistance:dist(actor,next));
+    if(travel<=0)return;
+    actor.angle=Math.atan2(next.y-actor.y,next.x-actor.x);
+    move(actor,Math.cos(actor.angle)*travel,Math.sin(actor.angle)*travel);
   }
 
   function toWorld(event) {
@@ -137,10 +206,10 @@ const arenaOverview = (() => {
     };
   }
 
-  function targetNear(point,radius,onMap=false) {
+  function targetNear(point,radius,onMap=false,enemiesOnly=false) {
     let target=null, nearest=radius;
-    for (const actor of enemies) {
-      if (actor.hp<=0||sideOf(actor)===0||(!watching&&!visibleOnMap(actor))) continue;
+    for (const actor of [player,...enemies]) {
+      if (!visibleOnMap(actor)||actor.spawnUntil>time||(enemiesOnly&&sideOf(actor)===0)) continue;
       const distance=Math.hypot(point.x-actor.x,point.y-actor.y+(onMap?0:22));
       if (distance>=nearest) continue;
       nearest=distance;
@@ -177,11 +246,11 @@ const arenaOverview = (() => {
     if (!tap) return;
     const target=targetNear(toWorld(event),36);
     if (!target) {
-      if (choosingPing) message.textContent='Tap directly on an enemy.';
+      if (choosingPing) message.textContent='Tap directly on a fighter.';
       return;
     }
     if (choosingPing) setPingChoice(false);
-    markEnemy(target);
+    pingFighter(target);
   }
 
   function minimapFrame() {
@@ -198,9 +267,9 @@ const arenaOverview = (() => {
     if (watching) {
       focus.x=world.x;
       focus.y=world.y;
-    } else if (teamBattle.active) {
-      const target=targetNear(world,5/zoom,true);
-      if (target) markEnemy(target);
+    } else if (choosingPing || teamBattle.active) {
+      const target=targetNear(world,7/zoom,true,!choosingPing);
+      if (target && pingFighter(target) && choosingPing) setPingChoice(false);
     }
   });
   pingButton.addEventListener('click',()=>setPingChoice(!choosingPing));
@@ -270,7 +339,7 @@ const arenaOverview = (() => {
     ctx.restore();
   }
 
-  return {reset,watch,endRound,squadEliminated,focus,update,pointerDown,pointerMove,pointerEnd,markEnemy,sharedMark,
-    receiveMark,markedEnemy,drawMap,drawMark,get watching(){return watching;},get roundEnded(){return roundEnded;},
+  return {reset,watch,endRound,squadEliminated,focus,update,pointerDown,pointerMove,pointerEnd,pingFighter,sharedMark,
+    receiveMark,pingTarget,approachPing,drawMap,drawMark,get watching(){return watching;},get roundEnded(){return roundEnded;},
     get choosingPing(){return choosingPing;}};
 })();

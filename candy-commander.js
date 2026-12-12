@@ -90,8 +90,11 @@ const candyCommander = (() => {
       trail.push({x:owner.x,y:owner.y});
       if (trail.length>128) trail.shift();
     }
-    const target = closestOpponent(tank,470);
+    const ping=arenaOverview.pingTarget(tank);
+    if(ping)arenaOverview.approachPing(tank,ping,sideOf(tank)===sideOf(ping)?95:140,145,dt);
+    const target = ping ? (canAttackPing(tank,ping,470) ? ping : null) : closestOpponent(tank,470);
     if (!target) {
+      if (ping) return;
       if (owner.hp<=0) return;
       if (dist(tank,owner)<=58) {
         trail.length = 1;
@@ -105,7 +108,7 @@ const candyCommander = (() => {
       else driveToward(tank,owner,58,210,dt);
       return;
     }
-    driveToward(tank,target,140,135,dt);
+    if(!ping)driveToward(tank,target,140,135,dt);
     tank.angle = Math.atan2(target.y-tank.y,target.x-tank.x);
     if (tank.fire>0) return;
     const shot = shoot(tank,tank.angle,tank.enemy,15);

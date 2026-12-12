@@ -123,6 +123,25 @@ const snackRivals = (() => {
       return;
     }
     unit.swing=Math.max(0,unit.swing-dt);
+    const ping=arenaOverview.pingTarget(unit);
+    if(ping){
+      const guard=unit.pet==='nutcracker';
+      const reach=guard?135:unit.r+ping.r+7;
+      const friendly=sideOf(unit)===sideOf(ping);
+      arenaOverview.approachPing(unit,ping,friendly?95:reach,110,dt);
+      if(unit.fire<=0 && canAttackPing(unit,ping,guard?290:reach+.01)){
+        unit.angle=Math.atan2(ping.y-unit.y,ping.x-unit.x);
+        if(guard){
+          if(isTeacher(ping))return;
+          shards(unit,ping);
+        }else{
+          takeDamage(ping,unit.pet==='chickenJockey'?15:4,unit.owner,sideOf(unit));
+          unit.swing=.22;ping.hit=.12;sound('slash');
+        }
+        unit.fire=2;
+      }
+      return;
+    }
     if(unit.pet==='nutcracker'){
       // Feet follow a small circle around the deployment spot, never a rival.
       unit.orbit+=dt*2.1;

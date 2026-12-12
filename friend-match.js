@@ -93,6 +93,7 @@ const friendMatch = (()=>{
       actor.brawlId=index+1;
     });
     player.hp=player.max=HERO_HP.gummy;
+    player.brawlId=0;
     guestActor.onlineName=partner;
     for (const [dx,dy] of [[76,38],[-76,38],[76,-38],[-76,-38],[0,84],[0,-84]]) {
       const point={x:player.x+dx,y:player.y+dy};
@@ -196,8 +197,8 @@ const friendMatch = (()=>{
         input={x:body.x/length,y:body.y/length,angle:body.angle,fire:body.fire===true,
           command:Number.isInteger(body.command)?body.command:lastCommand};
       } else if(hosting&&running&&event==='ping'&&Number.isInteger(body?.id)&&guestActor.hp>0){
-        const target=enemies.find(actor=>actor.brawlId===body.id);
-        arenaOverview.markEnemy(target,guestActor);
+        const target=body.id===player.brawlId?player:enemies.find(actor=>actor.brawlId===body.id);
+        arenaOverview.pingFighter(target,guestActor);
       } else if(!hosting&&event==='snapshot'&&body){
         peerStamp=performance.now();
         applySnapshot(body);

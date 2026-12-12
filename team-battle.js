@@ -65,6 +65,7 @@ const teamBattle = (() => {
     if (survival || !homes.has(victim) || winner !== null || !attacker || victim.side === side) return;
     score[side]++;
     if (attacker === player) personal++;
+    friendMatch.recordKnockout(attacker);
     if (score[side] === goal) winner = side;
     updateScore();
   }
@@ -89,6 +90,7 @@ const teamBattle = (() => {
     // Retain identity so projectiles, summons, and map objects keep their original owner.
     for (const field of Object.keys(actor)) delete actor[field];
     Object.assign(actor,home,{x:best.x,y:best.y,hp:home.max,spawnUntil:time+1.5});
+    friendMatch.clearGuestRecharge(actor);
     if (actor === player) {
       mech = cooldown = fireTimer = catTaps = tankTaps = catTapTimer = tankTapTimer = 0;
       rocketsReady = false; tankMode = true; tankGhost = null; bobNext = 'brush';

@@ -124,6 +124,18 @@
 :is(#teamScore,#squadStatus) .blue-score {background:#1164ac;}
 #teamScore .red-score {background:#b32740;}
 #squadStatus .squads-score {background:#5e4178;}
+
+#trioPacks {margin-top:24px;}
+#trioPacks h3 {margin:0 0 10px;font-size:24px;}
+#trioPackOffers {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;}
+.trio-offer {padding:14px;background:#203d49;border:1px solid #82c3bc;border-radius:14px;}
+.trio-offer h4 {margin:0 0 10px;font-size:18px;}
+.trio-offer ul {list-style:none;padding:0;margin:0 0 10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+.trio-offer li {display:flex;flex-direction:column;gap:3px;font-size:12px;overflow-wrap:anywhere;}
+.trio-offer img {width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;background:#162d39;}
+.trio-offer small,.trio-offer p {color:#d6e7e5;}
+.trio-offer p {min-height:1.4em;margin:7px 0 0;font-size:13px;}
+.trio-offer .shop-action {width:100%;min-height:44px;}
 :is(#teamScore,#squadStatus) small {display:block;padding:2px 6px;font:700 10px system-ui;}
 @media(max-width:540px) {
   .top:has(:is(#teamScore,#squadStatus):not(.hidden)) {gap:6px;}

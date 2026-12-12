@@ -61,7 +61,11 @@ const battleFighters = (() => {
     pizzeria: {image:load('fighter-art/pizzeria.png')},
     banana: {image:load('fighter-art/banana.png?v=4')},
     teacher: {image:load('fighter-art/teacher.png?v=2')},
-    zen: {image:load('fighter-art/zen.png'), turns:load('fighter-art/zen-turn.png')},
+    zen: {
+      image:load('fighter-art/zen.png'),
+      turns:load('fighter-art/zen-turn.png'),
+      run:load('fighter-art/zen-run.png')
+    },
     bob: {image:load('fighter-art/bob-running.png')},
     dude: {image:load('fighter-art/dude.png')},
     army: {image:load('fighter-art/army.png')},
@@ -105,8 +109,10 @@ const battleFighters = (() => {
   function draw(actor, isPlayer, kind, art, sizeScale = 1) {
     const walking = time - (actor.lastWalk ?? -1) < .12;
     const zen = kind==='zen';
+    const pose = zen ? zenSensei.pose(actor,walking) : 0;
+    const running = zen && pose===5 && !zenSensei.busy(actor) && art.run.naturalWidth>0;
     const freeRun = isPlayer && walking && !mouse.down && Math.hypot(aimTouch.x,aimTouch.y)<.2 && !(zen && zenSensei.busy(actor));
-    const angle = zen && actor.zenStrikeUntil>time ? actor.zenAttackAngle : freeRun ? actor.walkAngle : (actor.angle ?? 0);
+    const angle = zen && actor.zenStrikeUntil>time ? actor.zenAttackAngle : running || freeRun ? actor.walkAngle : (actor.angle ?? 0);
     const vertical = Math.sin(angle);
     const row = vertical < -.42 ? 2 : vertical > .42 ? 1 : 0;
     const phase = actor.walkPhase || 0;
@@ -128,16 +134,15 @@ const battleFighters = (() => {
       ctx.stroke();
     }
     ctx.globalAlpha = grassAt(actor) >= 0 ? .83 : 1;
-    const pose = zen ? zenSensei.pose(actor,walking) : 0;
-    const turning = (pose===4 || pose===5) && Math.abs(vertical)>.72 && art.turns.naturalWidth>0;
-    const image = turning ? art.turns : art.sheet ? art.sheet() : art.image;
-    ctx.scale(!turning && Math.cos(angle)<0 ? -1 : 1, 1);
+    const turning = !running && (pose===4 || pose===5) && Math.abs(vertical)>.72 && art.turns.naturalWidth>0;
+    const image = running ? art.run : turning ? art.turns : art.sheet ? art.sheet() : art.image;
+    ctx.scale(!turning && (!running || row===0) && Math.cos(angle)<0 ? -1 : 1, 1);
     if (actor.hit>0) ctx.filter = 'brightness(1.5)';
     if (vehicle && walking) ctx.rotate(Math.sin(phase)*.025);
-    const sx = (turning ? Number(vertical<0) : zen ? pose%3 : vehicle ? row : col)*192;
-    const sy = (turning ? pose-4 : zen ? Math.floor(pose/3) : vehicle ? 0 : row)*192;
-    const lift = zen && walking && !zenSensei.busy(actor) ? Math.abs(Math.sin(phase))*3 : 0;
-    const top = -size+(zen ? 6 : 8)*fighterScale-lift+(turning&&pose===4?8:0);
+    const stride = [0,1,2,1][Math.floor(phase*2/Math.PI)%4];
+    const sx = (running ? stride : turning ? Number(vertical<0) : zen ? pose%3 : vehicle ? row : col)*192;
+    const sy = (running ? row : turning ? pose-4 : zen ? Math.floor(pose/3) : vehicle ? 0 : row)*192;
+    const top = -size+(zen ? 6 : 8)*fighterScale+(turning&&pose===4?8:0);
     if (teamBattle.active) teamBattle.drawOutline(image,sx,sy,192,192,size,top,sideOf(actor));
     ctx.drawImage(image,sx,sy,192,192,-size/2,top,size,size);
     ctx.restore();

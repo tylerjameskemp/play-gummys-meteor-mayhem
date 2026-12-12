@@ -12,22 +12,6 @@ const zenSensei = (() => {
     {damage:15, reach:86, recovery:.45},
   ];
 
-  function nearestInFront(actor, angle, reach, facing) {
-    let nearest = null;
-    let closest = Infinity;
-    for (const target of opponents(sideOf(actor))) {
-      if (target.spawnUntil > time) continue;
-      const distance = dist(actor,target);
-      if (distance >= closest || distance > reach+target.r) continue;
-      const heading = Math.atan2(target.y-actor.y,target.x-actor.x);
-      if (distance > 1 && Math.cos(heading-angle) < facing) continue;
-      if (!clearArenaPath(actor,target,4)) continue;
-      nearest = target;
-      closest = distance;
-    }
-    return nearest;
-  }
-
   function hit(actor, target, damage) {
     if (!target) return;
     const health = target.hp;
@@ -49,7 +33,7 @@ const zenSensei = (() => {
     actor.zenStrike = frame+1;
     actor.zenStrikeUntil = time+.19;
     actor.zenAttackAngle = actor.angle;
-    hit(actor,nearestInFront(actor,actor.angle,move.reach,.48),move.damage);
+    hit(actor,opponentInFront(actor,actor.angle,move.reach,.48),move.damage);
     return move.recovery;
   }
 
@@ -67,7 +51,7 @@ const zenSensei = (() => {
     if (actor.zenMeditatingUntil) {
       actor.zenMeditatingUntil = 0;
       if (actor !== player) {
-        const target = nearestInFront(actor, actor.angle, chargeDistance, -1);
+        const target = opponentInFront(actor, actor.angle, chargeDistance, -1);
         if (target) actor.angle = Math.atan2(target.y-actor.y,target.x-actor.x);
       }
       actor.zenAttackAngle = actor.angle;
@@ -83,7 +67,7 @@ const zenSensei = (() => {
     const dx = Math.cos(actor.angle), dy = Math.sin(actor.angle);
     let travel = Math.min(actor.zenChargeLeft,chargeSpeed*dt);
     while (travel>0 && actor.zenChargeLeft>0) {
-      const target = nearestInFront(actor,actor.angle,actor.r+6,.05);
+      const target = opponentInFront(actor,actor.angle,actor.r+6,.05);
       if (target) {
         hit(actor,target,50);
         actor.zenChargeLeft = 0;

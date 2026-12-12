@@ -66,6 +66,7 @@ const battleFighters = (() => {
       turns:load('fighter-art/zen-turn.png'),
       run:load('fighter-art/zen-run.png')
     },
+    vampire: {image:load('fighter-art/vampire.png')},
     bob: {image:load('fighter-art/bob-running.png')},
     dude: {image:load('fighter-art/dude.png')},
     army: {image:load('fighter-art/army.png')},
@@ -109,10 +110,13 @@ const battleFighters = (() => {
   function draw(actor, isPlayer, kind, art, sizeScale = 1) {
     const walking = time - (actor.lastWalk ?? -1) < .12;
     const zen = kind==='zen';
+    const isVampire = kind==='vampire';
+    const bat = isVampire && vampire.flying(actor);
     const pose = zen ? zenSensei.pose(actor,walking) : 0;
     const running = zen && pose===5 && !zenSensei.busy(actor) && art.run.naturalWidth>0;
-    const freeRun = isPlayer && walking && !mouse.down && Math.hypot(aimTouch.x,aimTouch.y)<.2 && !(zen && zenSensei.busy(actor));
-    const angle = zen && actor.zenStrikeUntil>time ? actor.zenAttackAngle : running || freeRun ? actor.walkAngle : (actor.angle ?? 0);
+    const freeRun = isPlayer && walking && !mouse.down && Math.hypot(aimTouch.x,aimTouch.y)<.2 && !(zen && zenSensei.busy(actor)) && !bat;
+    const attackAngle = zen && actor.zenStrikeUntil>time ? actor.zenAttackAngle : isVampire && actor.vampireBiteUntil>time ? actor.vampireBiteAngle : undefined;
+    const angle = attackAngle ?? (running || freeRun ? actor.walkAngle : actor.angle ?? 0);
     const vertical = Math.sin(angle);
     const row = vertical < -.42 ? 2 : vertical > .42 ? 1 : 0;
     const phase = actor.walkPhase || 0;
@@ -140,9 +144,11 @@ const battleFighters = (() => {
     if (actor.hit>0) ctx.filter = 'brightness(1.5)';
     if (vehicle && walking) ctx.rotate(Math.sin(phase)*.025);
     const stride = [0,1,2,1][Math.floor(phase*2/Math.PI)%4];
-    const sx = (running ? stride : turning ? Number(vertical<0) : zen ? pose%3 : vehicle ? row : col)*192;
-    const sy = (running ? row : turning ? pose-4 : zen ? Math.floor(pose/3) : vehicle ? 0 : row)*192;
-    const top = -size+(zen ? 6 : 8)*fighterScale+(turning&&pose===4?8:0);
+    const atlasPose = isVampire ? vampire.pose(actor,walking) : zen ? pose : undefined;
+    const sx = (running ? stride : turning ? Number(vertical<0) : atlasPose!==undefined ? atlasPose%3 : vehicle ? row : col)*192;
+    const sy = (running ? row : turning ? pose-4 : atlasPose!==undefined ? Math.floor(atlasPose/3) : vehicle ? 0 : row)*192;
+    const flightLift = bat ? 17+2*Math.sin(time*25) : 0;
+    const top = -size+(zen ? 6 : 8)*fighterScale+(turning&&pose===4?8:0)-flightLift;
     if (teamBattle.active) teamBattle.drawOutline(image,sx,sy,192,192,size,top,sideOf(actor));
     ctx.drawImage(image,sx,sy,192,192,-size/2,top,size,size);
     ctx.restore();

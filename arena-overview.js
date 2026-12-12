@@ -221,34 +221,36 @@ const arenaOverview = (() => {
     if (state!=='playing') return;
     const {zoom,left,top}=minimapFrame();
     mapInk.setTransform(1,0,0,1,0,0);
-    mapInk.fillStyle='#183038';
+    mapInk.fillStyle='#10242d';
     mapInk.fillRect(0,0,minimap.width,minimap.height);
     mapInk.setTransform(zoom,0,0,zoom,left,top);
-    mapInk.fillStyle=map.ground;
+    mapInk.fillStyle='#284c43';
     mapInk.fillRect(0,0,map.width,map.height);
-    mapInk.fillStyle='#507342';
+    mapInk.fillStyle='#477758';
     for (const [x,y,w,h] of map.grass) mapInk.fillRect(x,y,w,h);
-    mapInk.fillStyle='#865638';
+    mapInk.fillStyle='#a38366';
     for (const [x,y,w,h] of map.walls) mapInk.fillRect(x,y,w,h);
-    mapInk.strokeStyle='#ffffffe0';
-    mapInk.lineWidth=1.4/zoom;
+    mapInk.strokeStyle='#fff2b9';
+    mapInk.lineWidth=1.8/zoom;
     const width=canvas.width/camera.scale, height=canvas.height/camera.scale;
+    mapInk.fillStyle='#fff2b91a';
+    mapInk.fillRect(camera.x-width/2,camera.y-height/2,width,height);
     mapInk.strokeRect(camera.x-width/2,camera.y-height/2,width,height);
     for (const actor of [...enemies,player]) {
       if (!visibleOnMap(actor)) continue;
-      mapInk.fillStyle=actor===player?'#d9fff3':sideOf(actor)===0?'#52c4ff':'#ef5260';
-      mapInk.strokeStyle='#122d37';
-      mapInk.lineWidth=1.5/zoom;
+      mapInk.fillStyle=actor===player?'#8affdb':sideOf(actor)===0?'#75d0ff':'#ff7482';
+      mapInk.strokeStyle=actor===player?'#f3fff9':'#14232e';
+      mapInk.lineWidth=1.8/zoom;
       mapInk.beginPath();
-      mapInk.arc(actor.x,actor.y,(actor===player?4:3)/zoom,0,TAU);
+      mapInk.arc(actor.x,actor.y,(actor===player?5:4)/zoom,0,TAU);
       mapInk.fill();
       mapInk.stroke();
     }
     if (marked) {
-      mapInk.lineWidth=2/zoom;
+      mapInk.lineWidth=2.4/zoom;
       mapInk.strokeStyle='#fff4a0';
       mapInk.beginPath();
-      mapInk.arc(marked.x,marked.y,6/zoom,0,TAU);
+      mapInk.arc(marked.x,marked.y,7/zoom,0,TAU);
       mapInk.stroke();
     }
   }

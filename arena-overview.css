@@ -1,0 +1,41 @@
+.arena-radar {
+  position:absolute;top:calc(var(--top) + 62px);left:var(--left);
+  width:clamp(104px,13vw,164px);pointer-events:none;
+}
+.arena-radar canvas {
+  width:100%;height:auto;aspect-ratio:8/5;pointer-events:auto;
+  border:2px solid #d2e8d8;border-radius:9px;background:#183038;
+  box-shadow:0 2px 7px #132d3b80;
+}
+.arena-radar canvas:focus-visible,.arena-radar button:focus-visible,#spectatorControls button:focus-visible {
+  outline:2px solid #ffeb89;outline-offset:2px;
+}
+.arena-radar button,#spectatorControls button {
+  pointer-events:auto;color:#effff6;background:#254750;border:1px solid #b5d7c7;
+  border-radius:8px;padding:6px 9px;font:800 12px system-ui;
+}
+.arena-radar button {margin-top:4px;min-height:30px;}
+.arena-radar button[aria-pressed="true"] {color:#2c2343;background:#ffe398;border-color:#fff6bf;}
+#arenaMessage {
+  position:absolute;top:calc(var(--top) + 67px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:60%;padding:6px 10px;margin:0;text-align:center;
+  color:#fffbd9;background:#26304ae8;border:1px solid #ffd993;border-radius:8px;
+  font:800 12px system-ui;pointer-events:none;
+}
+#arenaMessage:empty {display:none;}
+#spectatorControls {
+  position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:calc(100% - var(--left) - var(--right));padding:10px 12px;
+  display:flex;align-items:center;gap:9px;border:1px solid #c1ded2;border-radius:12px;
+  background:#223947ee;color:#fff;font:800 13px system-ui;
+}
+#spectatorControls small {display:block;font-size:11px;font-weight:550;margin-top:2px;}
+#spectatorControls[hidden],#spectatorControls button[hidden],#mapPing[hidden] {display:none;}
+#app.spectating .bottom,#app.spectating #touch {display:none;}
+#app.spectating #game {cursor:grab;}
+#app.spectating #game:active {cursor:grabbing;}
+#app.spectating #minimap,#app.choosing-ping #game {cursor:crosshair;}
+@media (pointer:coarse) {
+  .arena-radar button,#spectatorControls button {min-height:44px;}
+  #arenaMessage {top:calc(var(--top) + 116px);}
+}

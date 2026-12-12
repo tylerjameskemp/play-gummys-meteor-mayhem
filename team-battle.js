@@ -102,7 +102,7 @@ const teamBattle = (() => {
     const livesLeft = lives.get(player);
     $('#squadLives').textContent = livesLeft;
     $('#squadsLeft').textContent = teamsLeft;
-    $('#squadHint').textContent = livesLeft ? 'LAST TEAM STANDING' : 'WATCHING YOUR TEAM';
+    $('#squadHint').textContent = livesLeft ? 'LAST TEAM STANDING' : 'SPECTATING';
   }
 
   function resolveSurvival() {
@@ -115,18 +115,19 @@ const teamBattle = (() => {
           respawn(actor);
         } else {
           leaveRoundPosition(actor);
-          if (actor === player) {
-            prizePile.cancel();
-            camera.snap = true;
-            resetTouchPads();
-          }
+          if (actor === player) arenaOverview.watch();
         }
       }
       if (actor.hp > 0) standing.add(home.side);
     }
     updateSurvival(standing.size);
-    if (standing.has(0) && standing.size > 1) return;
-    const won = standing.has(0);
+    if (!standing.has(0)) arenaOverview.squadEliminated();
+    if (standing.size > 1) return;
+    if (standing.has(0)) finishSurvival(true);
+    else if (arenaOverview.watching) arenaOverview.endRound();
+  }
+
+  function finishSurvival(won) {
     finish(won);
     $('#resultLabel').textContent = picker.value === 'duos' ? 'DUO BRAWL' : 'TRIO BRAWL';
     $('#resultTitle').textContent = won ? 'BLUE WINS!' : 'BLUE IS OUT!';
@@ -163,11 +164,6 @@ const teamBattle = (() => {
       ctx.drawImage(sheets[side],sx/2,sy/2,sw/2,sh/2,-size/2+dx,top+dy,size,size);
     }
   }
-  function watchTeammate() {
-    if (!survival || player.hp > 0) return null;
-    return enemies.find(actor => actor.hp > 0 && homes.get(actor)?.side === 0) || null;
-  }
-
-  return {startRound, knockout, resolveFrame, drawOutline, colors, watchTeammate,
+  return {startRound, knockout, resolveFrame, finishSurvival, drawOutline, colors,
     get active(){return active;}};
 })();

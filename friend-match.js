@@ -90,6 +90,7 @@ const friendMatch = (()=>{
     enemies.forEach((actor,index)=>{
       actor.kind=actor===guestActor?'gummy':onlineRoster[index%onlineRoster.length];
       actor.hp=actor.max=HERO_HP[actor.kind];
+      actor.brawlId=index+1;
     });
     player.hp=player.max=HERO_HP.gummy;
     guestActor.onlineName=partner;
@@ -126,7 +127,7 @@ const friendMatch = (()=>{
     }
   }
 
-  const actorFields=['x','y','r','hp','max','side','kind','angle','hit','lastWalk','walkPhase','walkAngle',
+  const actorFields=['x','y','r','hp','max','side','kind','angle','hit','lastWalk','walkPhase','walkAngle','brawlId',
     'onlineName','stun','mech','spawnUntil','grassTime','shieldUntil','rapidUntil','webTimer','yaw'];
   const shotFields=['x','y','vx','vy','radius','color','rocket','bobType','snack','padIndex','dude','hankRound','prize'];
   const grenadeFields=['x','y','t','gummy','hankBomb','bobBomb','dude','attachedTo'];
@@ -140,6 +141,7 @@ const friendMatch = (()=>{
       time, player:pick(guestActor,actorFields), enemies:pack(other,actorFields),
       allies:pack(allies,actorFields), bullets:pack(bullets,shotFields), grenades:pack(grenades,grenadeFields),
       puddles:pack(puddles,effectFields), particles:pack(particles,effectFields), strikes:pack(airstrikes,effectFields),
+      ping:arenaOverview.sharedMark(),
       cooldown:guestCharge, blue:$('#bluePoints').textContent, red:$('#redPoints').textContent, guestKnockouts,
       result:state==='result'?$('#resultTitle').textContent:null
     };
@@ -162,6 +164,7 @@ const friendMatch = (()=>{
     $('#bluePoints').textContent=frame.blue;
     $('#redPoints').textContent=frame.red;
     $('#myKnockouts').textContent=frame.guestKnockouts;
+    arenaOverview.receiveMark(frame.ping);
     if (frame.result&&state==='playing') {
       finish(frame.result==='BLUE WINS!');
       $('#resultLabel').textContent='ONLINE TEAM BATTLE';
@@ -192,6 +195,9 @@ const friendMatch = (()=>{
         const length=Math.max(1,Math.hypot(body.x,body.y));
         input={x:body.x/length,y:body.y/length,angle:body.angle,fire:body.fire===true,
           command:Number.isInteger(body.command)?body.command:lastCommand};
+      } else if(hosting&&running&&event==='ping'&&Number.isInteger(body?.id)&&guestActor.hp>0){
+        const target=enemies.find(actor=>actor.brawlId===body.id);
+        arenaOverview.markEnemy(target,guestActor);
       } else if(!hosting&&event==='snapshot'&&body){
         peerStamp=performance.now();
         applySnapshot(body);
@@ -239,6 +245,11 @@ const friendMatch = (()=>{
   }
 
   return {connect,tick,configureFighters,driveGuest,leave,
+    sendPing(id){
+      if(!relay||!running||!Number.isInteger(id))return false;
+      relay.send('ping',{id});
+      return true;
+    },
     isGuestActor:actor=>actor===guestActor,
     recordKnockout(actor){if (actor===guestActor) guestKnockouts++;},
     clearGuestRecharge(actor){if (actor===guestActor) guestFire=guestCharge=0;},

@@ -1,6 +1,7 @@
 (() => {
   const publicLink = 'https://tylerjameskemp.github.io/play-gummys-meteor-mayhem/';
   const dialog = document.querySelector('#appHelp');
+  const transferDialog = document.querySelector('#transferDialog');
   const link = document.querySelector('#appLink');
   const install = document.querySelector('#installGame');
   let installPrompt;
@@ -55,7 +56,7 @@
     let lastCheck = 0;
 
     function updateInLobby() {
-      if (document.hidden || lobby.classList.contains('hidden') || dialog.open) return;
+      if (document.hidden || lobby.classList.contains('hidden') || dialog.open || transferDialog?.open) return;
       if (needsReload) {
         location.reload();
         return;
@@ -86,6 +87,7 @@
     watchDownload();
     new MutationObserver(checkForRelease).observe(lobby, {attributes:true, attributeFilter:['class']});
     dialog.addEventListener('close', updateInLobby);
+    transferDialog?.addEventListener('close', updateInLobby);
     document.addEventListener('visibilitychange', checkForRelease);
     window.addEventListener('online', checkForRelease);
     window.setInterval(checkForRelease, 60000);

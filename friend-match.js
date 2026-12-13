@@ -64,12 +64,7 @@ const friendMatch = (()=>{
     if (state!=='playing') return {x:0,y:0,angle:player.angle,fire:false,command};
     const x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+moveTouch.x;
     const y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+moveTouch.y;
-    const touch=Math.hypot(aimTouch.x,aimTouch.y)>.2;
-    let angle=player.angle;
-    if(touch) angle=Math.atan2(aimTouch.y,aimTouch.x);
-    else if(mouse.hasAim) angle=Math.atan2(mouse.y-(canvas.height/2+(player.y-camera.y)*camera.scale),
-      mouse.x-(canvas.width/2+(player.x-camera.x)*camera.scale));
-    return {x,y,angle,fire:mouse.down||touch,command};
+    return {x,y,angle:pointerAimAngle(player),fire:player.hp>0&&shootingInput(),command};
   }
 
   function beginRound() {
@@ -220,7 +215,10 @@ const friendMatch = (()=>{
     if(now-intervalStamp<updateInterval) return;
     intervalStamp=now;
     if(hosting&&running) relay.send('snapshot',snapshot());
-    else if(!hosting&&running) relay.send('input',controls());
+    else if(!hosting&&running) {
+      relay.send('input',controls());
+      aimTouch.tapped=false;
+    }
     else if(!hosting) relay.send('ready');
   }
 

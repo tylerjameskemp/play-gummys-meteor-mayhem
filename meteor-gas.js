@@ -127,14 +127,6 @@ const meteorGas = (() => {
     for (const zombie of zombies) chase(zombie,living,dt);
   }
 
-  function retreat(rival, dt) {
-    if (!rival.gasTickAt || time < rival.gasTickAt-1.2) return false;
-    const area = safeArea();
-    if (!outside(rival,area)) return false;
-    arenaOverview.approachPing(rival,area,Math.min(area.halfWidth,area.halfHeight)*.75,146,dt);
-    return true;
-  }
-
   function respawnPosition(home) {
     const area = safeArea();
     if (!outside(home,area)) return home;
@@ -228,6 +220,6 @@ const meteorGas = (() => {
     zombies = Array.isArray(remoteZombies) ? remoteZombies : [];
   }
 
-  return {reset,update,retreat,respawnPosition,hud,drawArea,drawZombies,receive,
+  return {reset,update,respawnPosition,hud,drawArea,drawZombies,receive,
     get zombies(){return zombies;},get startedAt(){return startedAt;}};
 })();

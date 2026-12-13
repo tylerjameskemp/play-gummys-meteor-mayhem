@@ -35,7 +35,7 @@ pizzeria:{summary:"The pizza chef and prize-counter robot is the third member of
 banana:{summary:"Gummy’s arch-nemesis wears a banana-peel hood and a leaf collar. Her eyes are hazel. A gold patch fills about one-fifth of the colored part of her left eye, in the upper outer corner.",damage:'50 per banana',rate:'One every 5 seconds',special:'Banana-mon',description:'Deploy three little bananas with eyes, arms, legs and banana swords. Each strikes for 4 damage every 2 seconds.'},
 teacher:{summary:"Gummy’s other arch-nemesis brings her almond tin to battle.",damage:'4 per almond',rate:'5 almonds per second',special:'Nutcracker',description:'Deploy a nutcracker that walks in a small circle. It spits five cracked-almond pieces at a visible rival, dealing 3 damage each. Health Teachers are immune to the pieces.'},
 gummy:{summary:'A candy soldier with a rapid-fire paintball launcher.',damage:'2 per candy',rate:'Every 0.14 seconds',special:'Gummy Grenade',description:'Sticks to enemies it hits and explodes after 2 seconds. The splash slows enemies by 25% and deals 2 damage per second for 6 seconds.'},soldier:{summary:'A pistol-wielding soldier with a powerful mech.',damage:'10 per shot',rate:'Every 2 seconds',special:'Mech and Rockets',description:'Enter a mech for 12 seconds. Rapid shots deal 2 damage; activate the special again for five rockets, 25 damage each.'},gamer:{summary:'One of the arcade crew, this controller-throwing gamer can take control of a rival.',damage:'2 per controller · 5 per volley',rate:'Every 0.65 seconds',special:'Control',description:'Control a rival for up to 30 seconds. Gamer stands still and cannot fire while you move and shoot as the rival. Double-tap the special to return early.'},tank:{summary:'A tank commander who can fight from inside or outside the tank.',damage:'8 in tank · 4 on foot',rate:'Every 0.6 seconds',special:'Tank Special',description:'Tap once for 60 seconds of Rapid Fire. Tap three times for a 10-second force field that halves damage. Each ability recharges for 15 seconds after it ends. Tap four times to leave the tank.'},cat:{summary:'A stylish cat with a top hat, monocle and big sniper.',damage:'15 per sniper shot',rate:'Every 1.5 seconds',special:'Lick and Claw',description:'Tap once near a visible rival to stun them for 20 seconds; tap twice to claw for 10 damage.'},army:{summary:'A commander who calls in friendly mini soldiers.',damage:'5 per shot',rate:'Every 2 seconds',special:'Airstrike',description:'Mark an area for an airstrike that lands after 2 seconds and deals 20 damage. A mini soldier joins every 7 seconds.'},dude:{summary:'The caped member of the arcade crew throws a mighty volley of controllers.',damage:'20 per controller · 10 per volley',rate:'Every 0.8 seconds',special:'Giant Controller',description:'Throws a giant controller that explodes after 1.5 seconds for 50 damage to everyone nearby, including himself.'},bob:{summary:'A painter who alternates between a paintbrush and a wide blue stare.',damage:'25 brush · 10 stare',rate:'Every 0.65 seconds',special:'Paintbrush Burst',description:'Throws a bomb that bursts after 1.5 seconds, releasing 12 paintbrushes for 25 damage each.'}};const HERO_RARITY={gummy:'Starter',soldier:'Rare',gamer:'Rare',tank:'Epic',cat:'Epic',army:'Legendary',dude:'Legendary',bob:'Legendary',banana:'Epic',teacher:'Epic',pizzeria:'Super Rare',hank:'Epic',chuck:'Super Rare',jack:'Rare',principal:'Epic',commander:'Rare',agent:'Rare',zen:'Legendary',vampire:'Super Rare',bomber:'Legendary'};const HERO_TYPES=['gummy','soldier','gamer','tank','cat','army','dude','bob','banana','teacher','pizzeria','hank','chuck','jack','principal','commander','agent','zen','vampire','bomber'];const SAVE_KEY='gummy-meteor-mayhem-progress-v1';let progress;try{progress=JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){}if(!progress||!Array.isArray(progress.unlocked))progress={trophies:0,coins:0,gems:0,unlocked:['gummy'],levels:{}};for(const key of ['trophies','coins','gems'])if(!Number.isFinite(progress[key])||progress[key]<0)progress[key]=0;if(!progress.unlocked.includes('gummy'))progress.unlocked.push('gummy');if(!progress.levels||typeof progress.levels!=='object')progress.levels={};if(!Number.isSafeInteger(progress.freeBoxes)||progress.freeBoxes<0)progress.freeBoxes=0;if(!Array.isArray(progress.redeemedCodes))progress.redeemedCodes=[];function saveProgress(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(progress));return true}catch(e){return false}}
-let bobNext="brush";let catTaps=0,catTapTimer=0,musicClock=0,musicNote=0,allies=[],airstrikes=[],allyTimer=0,candyRemains=[],audioCtx=null,tankMode=true,tankGhost=null,tankGhostFire=0,tankTaps=0,tankTapTimer=0;let hero='gummy',mech=0,rocketsReady=false,controlled=null,controlTime=0,lastControlTap=0,enemyControl=0;let heroBeforeTrial=null;let selected=0,state='menu',player,enemies=[],bullets=[],grenades=[],puddles=[],particles=[],camera={x:0,y:0,scale:1},keys={},mouse={x:0,y:0,down:false,hasAim:false},moveTouch={x:0,y:0},aimTouch={x:0,y:0,angle:null},last=0,time=0,shake=0,fireTimer=0,cooldown=0;
+let bobNext="brush";let catTaps=0,catTapTimer=0,musicClock=0,musicNote=0,allies=[],airstrikes=[],allyTimer=0,candyRemains=[],audioCtx=null,tankMode=true,tankGhost=null,tankGhostFire=0,tankTaps=0,tankTapTimer=0;let hero='gummy',mech=0,rocketsReady=false,controlled=null,controlTime=0,lastControlTap=0,enemyControl=0;let heroBeforeTrial=null;let selected=0,state='menu',player,enemies=[],bullets=[],grenades=[],puddles=[],particles=[],camera={x:0,y:0,scale:1},keys={},mouse={x:0,y:0,down:false,hasAim:false},moveTouch={x:0,y:0},aimTouch={id:null,x:0,y:0,angle:null,tapped:false},last=0,time=0,shake=0,fireTimer=0,cooldown=0;
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);let map=maps[0];
 function show(id,on){$(id).classList.toggle('hidden',!on)}
 const arenaPreviews = [
@@ -552,10 +552,7 @@ function shoot(o,angle,enemy=false,damage=2,rocket=false,control=false,bobType,b
     if(bobType==='stare'){x=o.x;y=o.y}else if(!centeredThrow) ({x,y} = battleFighters.muzzle(o,kind));
     let aimPoint;
     if (enemy) aimPoint = o.target;
-    else if (mouse.down && mouse.hasAim && Math.hypot(aimTouch.x,aimTouch.y)<=.2) {
-      aimPoint = {x: camera.x+(mouse.x-canvas.width/2)/camera.scale,
-                  y: camera.y+(mouse.y-canvas.height/2)/camera.scale};
-    }
+    else if ((o===player || o===controlled) && shootingInput()) aimPoint = pointerAimPoint();
     if (aimPoint && (aimPoint.x !== x || aimPoint.y !== y)) {
       const spread = angle - o.angle;
       angle = Math.atan2(aimPoint.y-y, aimPoint.x-x) + spread;
@@ -705,7 +702,7 @@ function grenade(){if(friendMatch.guest){friendMatch.useGuestSuper();return}if(s
   return;
 }if(hero==='vampire'){
   if(cooldown<=0&&!vampire.busy(player)){
-    const aimed=mouse.hasAim||Math.hypot(aimTouch.x,aimTouch.y)>.2;
+    const aimed=mouse.hasAim||aimTouch.angle!==null;
     vampire.begin(player,aimed?null:closestOpponent(player,vampire.range));
     cooldown=vampire.recharge;
   }
@@ -713,7 +710,7 @@ function grenade(){if(friendMatch.guest){friendMatch.useGuestSuper();return}if(s
 }if(hero==='bomber'){
   if(cooldown<=0)cooldown=bomber.toss(player,true);
   return;
-}if(hero==='pizzeria'){if(cooldown<=0){prizePile.toggle();mouse.down=false;updateHud()}return}if(snackRivals.kits[hero]){if(cooldown<=0 && !player.jawbreakers)cooldown=snackRivals.deploy(player,hero);return}if(hero==='bob'){if(cooldown>0)return;grenades.push({owner:player,x:player.x,y:player.y,vx:Math.cos(player.angle)*300,vy:Math.sin(player.angle)*300,t:1.5,bobBomb:true});cooldown=10;return}if(hero==='dude'){if(cooldown>0)return;grenades.push({owner:player,x:player.x,y:player.y,vx:Math.cos(player.angle)*300,vy:Math.sin(player.angle)*300,t:1.5,dude:true});cooldown=12;return}if(hero==='army'){if(cooldown>0)return;airstrikes.push({owner:player,x:clamp(player.x+Math.cos(player.angle)*190,20,map.width-20),y:clamp(player.y+Math.sin(player.angle)*190,20,map.height-20),t:2,enemy:false,side:0});cooldown=14;return}if(hero==='cat'){catTaps++;catTapTimer=.4;return}if(hero==='tank'){tankTaps++;tankTapTimer=.45;return}if(hero==='gamer'){if(controlTime>0){let now=performance.now();if(lastControlTap&&now-lastControlTap<500){releaseGamerControl(player.controlLink)}else lastControlTap=now;return}if(cooldown>0)return;shoot(player,player.angle,false,0,false,true);cooldown=12;return}if(hero==='soldier'){if(mech>0&&rocketsReady){for(let i=-2;i<=2;i++)shoot(player,player.angle+i*.13,false,25,true);rocketsReady=false;return}if(cooldown>0)return;mech=12;rocketsReady=true;cooldown=20;return}if(cooldown>0)return;let a=player.angle;grenades.push({owner:player,x:player.x,y:player.y,vx:Math.cos(a)*420,vy:Math.sin(a)*420,t:2,gummy:true});cooldown=10}
+}if(hero==='pizzeria'){if(cooldown<=0){prizePile.toggle();mouse.down=false;resetTouchPads();updateHud()}return}if(snackRivals.kits[hero]){if(cooldown<=0 && !player.jawbreakers)cooldown=snackRivals.deploy(player,hero);return}if(hero==='bob'){if(cooldown>0)return;grenades.push({owner:player,x:player.x,y:player.y,vx:Math.cos(player.angle)*300,vy:Math.sin(player.angle)*300,t:1.5,bobBomb:true});cooldown=10;return}if(hero==='dude'){if(cooldown>0)return;grenades.push({owner:player,x:player.x,y:player.y,vx:Math.cos(player.angle)*300,vy:Math.sin(player.angle)*300,t:1.5,dude:true});cooldown=12;return}if(hero==='army'){if(cooldown>0)return;airstrikes.push({owner:player,x:clamp(player.x+Math.cos(player.angle)*190,20,map.width-20),y:clamp(player.y+Math.sin(player.angle)*190,20,map.height-20),t:2,enemy:false,side:0});cooldown=14;return}if(hero==='cat'){catTaps++;catTapTimer=.4;return}if(hero==='tank'){tankTaps++;tankTapTimer=.45;return}if(hero==='gamer'){if(controlTime>0){let now=performance.now();if(lastControlTap&&now-lastControlTap<500){releaseGamerControl(player.controlLink)}else lastControlTap=now;return}if(cooldown>0)return;shoot(player,player.angle,false,0,false,true);cooldown=12;return}if(hero==='soldier'){if(mech>0&&rocketsReady){for(let i=-2;i<=2;i++)shoot(player,player.angle+i*.13,false,25,true);rocketsReady=false;return}if(cooldown>0)return;mech=12;rocketsReady=true;cooldown=20;return}if(cooldown>0)return;let a=player.angle;grenades.push({owner:player,x:player.x,y:player.y,vx:Math.cos(a)*420,vy:Math.sin(a)*420,t:2,gummy:true});cooldown=10}
 function updateHud(){meteorGas.hud();$('#hp').style.width=(100*Math.max(0,player.hp)/player.max)+'%';$('#hpText').textContent=Math.max(0,Math.ceil(player.hp))+' / '+player.max;$('#count').textContent=enemies.length;$('#tip').textContent=player.webTimer>0?'CAUGHT IN A WEB: '+Math.ceil(player.webTimer)+'s':enemyControl>0?'MIND CONTROLLED: '+Math.ceil(enemyControl)+'s':selected===4&&grassAt(controlled||player)>=0?'HIDDEN IN A BOX':map.craters&&grassAt(controlled||player)>=0?'HIDDEN IN A CRATER': 'WASD to move · Mouse to aim & fire · Space for special';if(prizePile.contains(controlled||player))$('#tip').textContent='HIDDEN IN THE STUFFIES';$('#charge').style.width=(100*(1-cooldown/(snackRivals.kits[hero]?.recharge??10)))+'%';$('#specialText').innerHTML=hero==='soldier'?(mech>0?(rocketsReady?'ROCKETS READY':'MECH '+Math.ceil(mech)+'s'):(cooldown<=0?'MECH READY':Math.ceil(cooldown)+'s')):(cooldown<=0?'READY <kbd>SPACE</kbd>':Math.ceil(cooldown)+'s');document.querySelector('.special span').textContent=snackRivals.kits[hero]?HERO_DETAILS[hero].special.toUpperCase():hero==='bob'?'PAINTBRUSH BURST':hero==='dude'?'GIANT CONTROLLER':hero==='army'?'AIRSTRIKE':hero==='cat'?'STUNNING LICK':hero==='tank'?'TANK SPECIAL':hero==='soldier'?'MECH / ROCKETS':hero==='gamer'?'CONTROL':'GUMMY GRENADE';document.querySelector('.health span').textContent=snackRivals.kits[hero]?snackRivals.kits[hero].name.toUpperCase():hero==='bob'?'BOB':hero==='dude'?'SUPER DUDE':hero==='army'?'ARMY SECRETARY':hero==='cat'?'CAT':hero==='tank'?'TANKY':hero==='soldier'?'SOLDIER':hero==='gamer'?'GAMER':'GUMMY';if(hero==='bob')$('#tip').textContent='NEXT: '+(bobNext==='brush'?'PAINTBRUSH (25)':'THE STARE (10)')+' · SPACE: PAINTBRUSH BURST';if(hero==='agent' && player.jawbreakers>0){
  $('#specialText').textContent=player.jawbreakers+' / '+snackRivals.kits.agent.magazine+' JAWBREAKERS';
  $('#charge').style.width=(100*player.jawbreakers/snackRivals.kits.agent.magazine)+'%';
@@ -816,10 +813,11 @@ function update(dt){time+=dt;if(selected===7){for(const a of [player,...enemies,
 }
 if(selected===4){for(const a of [player,...enemies]){a.webTimer=Math.max(0,(a.webTimer||0)-dt);let near=basement.webs.some(([x,y])=>Math.hypot(a.x-x,a.y-y)<38+a.r);if(near&&!a.inWeb)a.webTimer=5;a.inWeb=near}}updateGamerControls();mech=Math.max(0,mech-dt);player.hit=Math.max(0,player.hit-dt);cooldown=Math.max(0,cooldown-dt);fireTimer-=dt;
 if(player.hp>0){
-let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+moveTouch.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+moveTouch.y,l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}player.stun=Math.max(0,(player.stun||0)-dt);if((controlled||player).webTimer>0||player.stun>0){dx=0;dy=0}if(enemyControl>0&&!(controlled||player).webTimer){dx=Math.cos(time*2);dy=Math.sin(time*2)}if(controlled)move(controlled,dx*220*dt,dy*220*dt);else if(!zenSensei.busy(player)&&!vampire.busy(player))move(player,dx*220*(inEnemyPuddle(player)?.75:1)*dt,dy*220*(inEnemyPuddle(player)?.75:1)*dt);const aimOrigin=controlled||player;if(Math.hypot(aimTouch.x,aimTouch.y)>.2)aimOrigin.angle=Math.atan2(aimTouch.y,aimTouch.x);else if(mouse.hasAim)aimOrigin.angle=Math.atan2(mouse.y-(canvas.height/2+(aimOrigin.y-camera.y)*camera.scale),mouse.x-(canvas.width/2+(aimOrigin.x-camera.x)*camera.scale));if(zenSensei.busy(player))zenSensei.step(player,dt);
+let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+moveTouch.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+moveTouch.y,l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}player.stun=Math.max(0,(player.stun||0)-dt);if((controlled||player).webTimer>0||player.stun>0){dx=0;dy=0}if(enemyControl>0&&!(controlled||player).webTimer){dx=Math.cos(time*2);dy=Math.sin(time*2)}if(controlled)move(controlled,dx*220*dt,dy*220*dt);else if(!zenSensei.busy(player)&&!vampire.busy(player))move(player,dx*220*(inEnemyPuddle(player)?.75:1)*dt,dy*220*(inEnemyPuddle(player)?.75:1)*dt);const aimOrigin=controlled||player;aimOrigin.angle=pointerAimAngle(aimOrigin);if(touchShooting())aimTouch.angle=aimOrigin.angle;if(zenSensei.busy(player))zenSensei.step(player,dt);
 else if(vampire.busy(player))vampire.step(player,dt);
-else if(!prizePile.choosing&&enemyControl<=0&&player.stun<=0&&(mouse.down||Math.hypot(aimTouch.x,aimTouch.y)>.2)&&fireTimer<=0){if(hero==='zen')fireTimer=zenSensei.strike(player);else if(hero==='vampire')fireTimer=vampire.strike(player);else if(hero==='bomber')fireTimer=bomber.toss(player);else if(snackRivals.kits[hero])fireTimer=snackRivals.fire(player,hero,dt);else if(hero==='bob'){shoot(player,player.angle,false,bobNext==='brush'?25:10,false,false,bobNext);bobNext=bobNext==='brush'?'stare':'brush';fireTimer=.65}else if(hero==='dude'){for(let i=0;i<10;i++)shoot(player,player.angle+(i-4.5)*.075,false,20);fireTimer=.8}else if(hero==='army'){shoot(player,player.angle,false,5);fireTimer=2}else if(hero==='cat'){shoot(player,player.angle,false,15);fireTimer=1.5}else if(hero==='tank'){shoot(player,player.angle,false,tankMode?8:4);fireTimer=player.rapidUntil>time?.1:.6}else if(hero==='gamer'){for(let i=-2;i<=2;i++)shoot(aimOrigin,aimOrigin.angle+i*.12,false,2);fireTimer=.65}else{shoot(player,hero==='gummy'?player.angle:player.angle+rand(-.035,.035),false,hero==='soldier'?(mech>0?2:10):2);fireTimer=hero==='soldier'?(mech>0?.10:2):.14}}
+else if(!prizePile.choosing&&enemyControl<=0&&player.stun<=0&&shootingInput()&&fireTimer<=0){if(hero==='zen')fireTimer=zenSensei.strike(player);else if(hero==='vampire')fireTimer=vampire.strike(player);else if(hero==='bomber')fireTimer=bomber.toss(player);else if(snackRivals.kits[hero])fireTimer=snackRivals.fire(player,hero,dt);else if(hero==='bob'){shoot(player,player.angle,false,bobNext==='brush'?25:10,false,false,bobNext);bobNext=bobNext==='brush'?'stare':'brush';fireTimer=.65}else if(hero==='dude'){for(let i=0;i<10;i++)shoot(player,player.angle+(i-4.5)*.075,false,20);fireTimer=.8}else if(hero==='army'){shoot(player,player.angle,false,5);fireTimer=2}else if(hero==='cat'){shoot(player,player.angle,false,15);fireTimer=1.5}else if(hero==='tank'){shoot(player,player.angle,false,tankMode?8:4);fireTimer=player.rapidUntil>time?.1:.6}else if(hero==='gamer'){for(let i=-2;i<=2;i++)shoot(aimOrigin,aimOrigin.angle+i*.12,false,2);fireTimer=.65}else{shoot(player,hero==='gummy'?player.angle:player.angle+rand(-.035,.035),false,hero==='soldier'?(mech>0?2:10):2);fireTimer=hero==='soldier'?(mech>0?.10:2):.14}}
 }
+aimTouch.tapped=false;
 friendMatch.driveGuest(dt);
 for(const e of enemies){if(e.kind==='tank')e.special=e.rapidReadyAt===undefined?e.special-dt:e.rapidReadyAt-time;e.stun=Math.max(0,(e.stun||0)-dt);if(e.hp<=0||e===controlled||e.controlLink||e.stun>0||friendMatch.isGuestActor(e))continue;e.hit=Math.max(0,e.hit-dt);e.fire-=dt;e.turn-=dt;
 if(e.kind==='zen'||e.kind==='vampire'){
@@ -828,7 +826,6 @@ if(e.kind==='zen'||e.kind==='vampire'){
   if(kit.busy(e)){kit.step(e,dt);continue}
 }
 if(e.kind==='bomber')e.special-=dt;
-if(meteorGas.retreat(e,dt))continue;
 const ping=arenaOverview.pingTarget(e);
 if(ping)arenaOverview.approachPing(e,ping,sideOf(e)===sideOf(ping)?95:e.kind==='zen'||e.kind==='vampire'?56:125,145,dt);
 const target=ping?(canAttackPing(e,ping,600)?ping:null):closestOpponent(e,600);
@@ -1011,71 +1008,119 @@ else {circle(a.x,a.y-4,7,'#866b4f');circle(a.x,a.y-12,5,'#cf9c73');rr(a.x-6,a.y-
 rr(a.x-15,a.y-36,30,4,2,'#263f42');rr(a.x-14,a.y-35,28*Math.max(0,a.hp/50),2,1,teamBattle.active?teamBattle.colors[sideOf(a)]:a.enemy?'#ff7b70':'#a8f27b')}for(const strike of airstrikes){circle(strike.x,strike.y,10,'#59685c');circle(strike.x,strike.y-10-(2-strike.t)*10,8,'#eeeecc88');ctx.strokeStyle='#ffb45a';ctx.beginPath();ctx.arc(strike.x,strike.y,90,0,TAU);ctx.stroke();for(let i=-1;i<=1;i++){let px=strike.x+i*40+(2-strike.t)*45,py=strike.y-120+i*12;ctx.fillStyle='#e7e1c7';ctx.fillRect(px-12,py-3,24,6);ctx.fillRect(px-3,py-10,6,20)}}for(const remains of candyRemains)drawCandyRemains(remains);if(tankGhost){rr(tankGhost.x-23,tankGhost.y-20,46,40,8,'#596e4f');rr(tankGhost.x-5,tankGhost.y-6,35,12,4,'#96a879')}for(const p of puddles)moveArt.splatter(p);for(const g of grenades){if(g.attachedTo)continue;if(g.bomber){bomber.drawProjectile(g);continue}if(g.hankBomb){hank.drawBomb(g);continue}if(g.dude){pizzaArcade.drawController(g,true);continue}if(!g.bobBomb){moveArt.throwBear(g);continue}circle(g.x+3,g.y+6,12,'#294e4055');circle(g.x,g.y,12,g.bobBomb?'#f5bd4c':'#f25c7e');circle(g.x-4,g.y-4,4,'#ffc0c0');ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.fillText(Math.ceil(g.t),g.x,g.y+4)}if(player){for(const e of enemies)if(arenaOverview.watching||grassAt(e)<0||e===controlled||(teamBattle.active && sideOf(e)===0))character(e,false);character(player,true);meteorGas.drawZombies()}for(const g of grenades)if(g.attachedTo)moveArt.throwBear(g);giveaway.drawAir();bomber.drawRaids();for(const b of bullets){if(b.rocket){moveArt.rocket(b)}else if(b.prize){giveaway.drawShot(b)}else if(b.hankRound){hank.drawShot(b)}else if(b.snack){snackRivals.drawShot(b)}else if(b.padIndex!==undefined||b.dude){pizzaArcade.drawController(b)}else if(b.bobType==='stare'){drawStare(b)}else if(b.bobType==='brush'){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx));rr(-15,-2,23,4,2,'#aa6534');rr(3,-5,6,10,2,'#e5d6b8');rr(8,-6,7,12,3,b.color);rr(10,-3,7,3,1,b.color);ctx.restore()}else{circle(b.x,b.y,7,'#443c3a88');circle(b.x,b.y,5,b.color);circle(b.x-1,b.y-2,2,'#fff8')}}for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/p.max);if(p.pixel){ctx.fillStyle=p.color;ctx.fillRect(p.x-p.r/2,p.y-p.r/2,p.r,p.r)}else circle(p.x,p.y,p.r,p.color)}ctx.globalAlpha=1;arenaOverview.drawMark();ctx.restore();arenaOverview.drawMap()}
 function resize(){let d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(canvas.clientWidth*d);canvas.height=Math.round(canvas.clientHeight*d)}window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(canvas);resize();function frame(t){let dt=Math.min((t-last)/1000||0,.04);last=t;arenaOverview.update(dt,t);if(state==='playing'&&!friendMatch.guest)update(dt);else if(state==='result')advanceCandyRemains(dt);friendMatch.tick(t);draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
 window.addEventListener('keydown',e=>{if(e.target&&(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable))return;keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();if(e.code==='Space'&&!e.repeat)grenade();if(e.key==='Escape')togglePause()});window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-function trackPointer(e){
-  if(e.pointerType==='touch')return;
-  const r=canvas.getBoundingClientRect();
-  mouse.x=(e.clientX-r.left)*canvas.width/r.width;
-  mouse.y=(e.clientY-r.top)*canvas.height/r.height;
-  mouse.hasAim=true;
+function trackPointer(e, point) {
+  const bounds = canvas.getBoundingClientRect();
+  point.x = (e.clientX-bounds.left)*canvas.width/bounds.width;
+  point.y = (e.clientY-bounds.top)*canvas.height/bounds.height;
 }
+function touchShooting() {
+  return aimTouch.id!==null || aimTouch.tapped;
+}
+function shootingInput() {
+  return mouse.down || touchShooting();
+}
+function pointerAimPoint() {
+  const point = touchShooting() ? aimTouch : mouse.hasAim ? mouse : null;
+  if (!point) return null;
+  return {x:camera.x+(point.x-canvas.width/2)/camera.scale,
+    y:camera.y+(point.y-canvas.height/2)/camera.scale};
+}
+function pointerAimAngle(actor) {
+  const point = pointerAimPoint();
+  if (!point || Math.hypot(point.x-actor.x,point.y-actor.y)<1) return actor.angle;
+  return Math.atan2(point.y-actor.y,point.x-actor.x);
+}
+function trackTouchAim(event) {
+  trackPointer(event,aimTouch);
+  mouse.hasAim=false;
+  aimTouch.angle=pointerAimAngle(controlled||player);
+}
+
 $('#prizeDone').onclick=()=>{prizePile.cancel();updateHud()};
-canvas.addEventListener('pointermove',e=>{if(!arenaOverview.pointerMove(e))trackPointer(e)});
-for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,arenaOverview.pointerEnd);
-canvas.addEventListener('pointerdown',e=>{
-  if(arenaOverview.pointerDown(e))return;
-  if(prizePile.placeFromPointer(e)){e.preventDefault();return}
-  if(e.pointerType==='mouse'){trackPointer(e);mouse.down=true}
+canvas.addEventListener('pointermove',event=>{
+  if (arenaOverview.pointerMove(event)) return;
+  if (event.pointerId===aimTouch.id) trackTouchAim(event);
+  else if (event.pointerType==='mouse') {
+    trackPointer(event,mouse);
+    mouse.hasAim=true;
+  }
+});
+for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+  canvas.addEventListener(name,event=>{
+    arenaOverview.pointerEnd(event);
+    if (event.pointerId!==aimTouch.id) return;
+    aimTouch.id=null;
+    // A quick tap can start and end before the next animation frame.
+    if (event.type!=='pointerup') aimTouch.tapped=false;
+  });
+}
+canvas.addEventListener('pointerdown',event=>{
+  if (arenaOverview.pointerDown(event)) return;
+  if (prizePile.placeFromPointer(event)) { event.preventDefault(); return; }
+  if (event.button!==0 || state!=='playing' || player.hp<=0) return;
+  if (event.pointerType==='mouse') {
+    trackPointer(event,mouse);
+    mouse.hasAim=mouse.down=true;
+  } else if (aimTouch.id===null) {
+    event.preventDefault();
+    canvas.setPointerCapture(event.pointerId);
+    aimTouch.id=event.pointerId;
+    aimTouch.tapped=true;
+    trackTouchAim(event);
+  }
 });
 window.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')mouse.down=false});
 window.addEventListener('blur',()=>{mouse.down=false;keys={};if(state==='playing')togglePause()});
 
-function pad(id,target){
-  const el=$(id),stick=el.querySelector('.stick');
+function setupMovePad() {
+  const pad=$('#movePad'), stick=pad.querySelector('.stick');
   let owner=null;
-  function change(e){
-    const r=el.getBoundingClientRect(),max=r.width*.32;
-    const dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
+  function change(event) {
+    const bounds=pad.getBoundingClientRect(), max=bounds.width*.32;
+    const dx=event.clientX-bounds.left-bounds.width/2, dy=event.clientY-bounds.top-bounds.height/2;
     const divisor=Math.max(max,Math.hypot(dx,dy));
-    target.x=dx/divisor;target.y=dy/divisor;
-    stick.style.transform=`translate(${target.x*max}px,${target.y*max}px)`;
-    if(Math.hypot(target.x,target.y)<=.2)return;
-    const angle=Math.atan2(target.y,target.x);
-    if(target===aimTouch)aimTouch.angle=angle;
-    // Before the first aimed shot, face the movement direction.
-    if(target===aimTouch || aimTouch.angle===null){
+    moveTouch.x=dx/divisor;
+    moveTouch.y=dy/divisor;
+    stick.style.transform=`translate(${moveTouch.x*max}px,${moveTouch.y*max}px)`;
+    if (aimTouch.angle===null && Math.hypot(moveTouch.x,moveTouch.y)>.2) {
       mouse.hasAim=false;
-      player.angle=angle;
+      player.angle=Math.atan2(moveTouch.y,moveTouch.x);
     }
   }
-  function reset(){
+  function reset() {
     const previous=owner;
     owner=null;
-    target.x=target.y=0;
+    moveTouch.x=moveTouch.y=0;
     stick.style.transform='';
-    if(previous!==null && el.hasPointerCapture(previous))el.releasePointerCapture(previous);
+    if (previous!==null && pad.hasPointerCapture(previous)) pad.releasePointerCapture(previous);
   }
-  el.addEventListener('pointerdown',e=>{
-    e.preventDefault();
-    if(owner!==null||state!=='playing'||arenaOverview.watching||arenaOverview.choosingPing)return;
-    owner=e.pointerId;
-    el.setPointerCapture(owner);
-    change(e);
+  pad.addEventListener('pointerdown',event=>{
+    event.preventDefault();
+    if (owner!==null || state!=='playing' || player.hp<=0 || arenaOverview.watching) return;
+    owner=event.pointerId;
+    pad.setPointerCapture(owner);
+    change(event);
   });
-  el.addEventListener('pointermove',e=>{if(e.pointerId===owner)change(e)});
-  for(const event of ['pointerup','pointercancel','lostpointercapture']){
-    el.addEventListener(event,e=>{if(e.pointerId===owner)reset()});
+  pad.addEventListener('pointermove',event=>{if(event.pointerId===owner)change(event)});
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+    pad.addEventListener(name,event=>{if(event.pointerId===owner)reset()});
   }
   return reset;
 }
-const resetMovePad=pad('#movePad',moveTouch);
-const resetAimPad=pad('#aimPad',aimTouch);
-function resetTouchPads(){resetMovePad();resetAimPad()}
-$('#grenade').addEventListener('pointerdown',e=>{
-  e.preventDefault();
-  if(state!=='playing')return;
-  if(e.pointerType==='touch' && aimTouch.angle!==null){
+const resetMovePad=setupMovePad();
+function resetTouchPads() {
+  resetMovePad();
+  const owner = aimTouch.id;
+  aimTouch.id=null;
+  aimTouch.tapped=false;
+  if (owner!==null && canvas.hasPointerCapture(owner)) canvas.releasePointerCapture(owner);
+}
+$('#grenade').addEventListener('pointerdown',event=>{
+  event.preventDefault();
+  if (state!=='playing') return;
+  if (event.pointerType!=='mouse' && aimTouch.angle!==null) {
     mouse.hasAim=false;
-    player.angle=aimTouch.angle;
+    player.angle=touchShooting() ? pointerAimAngle(player) : aimTouch.angle;
   }
   grenade();
 });

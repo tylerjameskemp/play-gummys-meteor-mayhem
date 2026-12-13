@@ -7,6 +7,7 @@
   --bottom: max(var(--edge), env(safe-area-inset-bottom));
 }
 #app { position:relative; height:100dvh; isolation:isolate; }
+#game { -webkit-touch-callout:none; user-select:none; }
 .lobby {
   --lobby-rail: clamp(108px,16vw,194px);
   display: grid;
@@ -125,7 +126,7 @@
   .bottom {top:calc(var(--top) + 62px);bottom:auto;justify-content:flex-end;}
   .special {width:min(120px,32vw);}
   .pad {--pad:clamp(76px,17vmin,118px);width:var(--pad);height:var(--pad);left:var(--left);bottom:var(--bottom);}
-  .pad.aim {left:auto;right:var(--right);}
+  .pad span {bottom:7px;pointer-events:none;}
   .stick {width:40%;height:40%;left:30%;top:30%;}
-  #grenade {width:clamp(48px,11vmin,65px);height:clamp(48px,11vmin,65px);right:var(--right);bottom:calc(var(--bottom) + clamp(76px,17vmin,118px) + 8px);}
+  #grenade {width:clamp(48px,11vmin,65px);height:clamp(48px,11vmin,65px);right:var(--right);bottom:var(--bottom);}
 }

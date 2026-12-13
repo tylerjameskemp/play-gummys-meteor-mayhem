@@ -283,7 +283,7 @@ const battleFighters = (() => {
     const attackAngle = zen && actor.zenStrikeUntil>time ? actor.zenAttackAngle : isVampire && actor.vampireBiteUntil>time ? actor.vampireBiteAngle :
       isBomber && actor.bomberThrowUntil>time ? actor.bomberAngle : undefined;
     const running = walking && art.run?.naturalWidth>0 && !usingSuper && attackAngle===undefined;
-    const freeRun = isPlayer && walking && !mouse.down && Math.hypot(aimTouch.x,aimTouch.y)<.2 && !usingSuper;
+    const freeRun = isPlayer && walking && !shootingInput() && !usingSuper;
     const angle = attackAngle ?? (running || freeRun ? actor.walkAngle : actor.angle ?? 0);
     const vertical = Math.sin(angle);
     const row = vertical < -.42 ? 2 : vertical > .42 ? 1 : 0;

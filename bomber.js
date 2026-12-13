@@ -18,10 +18,8 @@ const bomber = (() => {
     actor.bomberAngle = actor.angle;
     actor.bomberThrowUntil = time+.21;
     const fuse=signal?.55:.67;
-    const pointer=actor===player && mouse.hasAim && Math.hypot(aimTouch.x,aimTouch.y)<.2;
-    const distance=target?dist(actor,target):pointer?Math.hypot(
-      camera.x+(mouse.x-canvas.width/2)/camera.scale-actor.x,
-      camera.y+(mouse.y-canvas.height/2)/camera.scale-actor.y):170;
+    const point=target || (actor===player ? pointerAimPoint() : null);
+    const distance=point ? dist(actor,point) : 170;
     const travel=(Math.pow(.08,fuse)-1)/Math.log(.08);
     const speed=clamp(distance,28,signal?240:220)/travel;
     grenades.push({owner:actor===controlled?player:actor,side:sideOf(actor),

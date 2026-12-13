@@ -261,6 +261,155 @@ const battleFighters = (() => {
   ];
   const soldierRearFace = [[103,61],[108,61],[109,62],[113,61]];
 
+  // Exposed face, hands and limbs in the side, front and rear drawings.
+  // Each oval uses source sprite coordinates: center x/y and horizontal/vertical radius.
+  const skinRegions = {
+    gamer:[
+      [[115,55,15,18],[121,98,18,13],[66,88,16,15]],
+      [[111,54,23,19],[113,103,22,13],[67,91,17,16]],
+      [[123,54,12,16],[122,99,24,15],[59,101,19,14],[89,148,36,12]]
+    ],
+    tank:[
+      [[105,41,17,20],[103,89,16,12],[131,80,19,11]],
+      [[99,42,24,22],[89,93,18,14],[125,83,21,15]],
+      [[124,42,7,10],[134,69,9,9]]
+    ],
+    cat:[
+      [[109,66,31,25],[129,109,14,9],[111,115,9,10],[59,137,32,21]],
+      [[106,65,38,25],[112,109,13,9],[142,105,10,9],[60,125,33,24]],
+      [[105,64,35,24],[125,106,26,12],[58,133,39,28]]
+    ],
+    army:[
+      [[112,42,13,20],[104,97,15,10],[129,109,22,16],[100,154,32,32]],
+      [[108,41,17,22],[96,96,13,10],[127,112,15,16],[99,155,32,32]],
+      [[113,50,15,17],[99,96,12,10],[134,88,20,15],[66,103,16,16],[102,156,34,35]]
+    ],
+    dude:[
+      [[117,54,15,16],[134,105,17,13]],
+      [[108,51,22,18],[108,105,13,12],[130,103,13,13]],
+      [[130,53,12,16],[140,98,18,15]]
+    ],
+    bob:[
+      [[89,44,21,23],[66,86,25,26],[104,107,31,11]],
+      [[91,46,25,23],[55,87,24,26],[103,109,43,13]],
+      [[88,54,16,13],[55,79,14,21],[95,81,16,24],[112,103,24,13]]
+    ],
+    teacher:[
+      [[105,39,16,23],[78,92,15,12],[125,84,10,7]],
+      [[96,40,20,23],[75,93,14,12],[122,85,10,7]],
+      [[110,46,16,20],[76,91,17,12],[133,85,13,9]]
+    ],
+    hank:[
+      [[120,62,16,19],[89,112,14,14],[135,96,16,14],[84,144,29,15]],
+      [[108,57,21,20],[79,109,14,14],[134,101,16,15],[86,142,32,17]],
+      [[117,61,17,20],[78,109,22,17],[137,99,18,17],[93,144,38,17]]
+    ],
+    chuck:[
+      [[107,48,33,26],[72,23,20,21],[73,83,15,12],[136,103,26,22],[61,126,33,17]],
+      [[102,48,33,26],[73,23,23,22],[120,23,19,20],[67,84,17,15],[137,110,25,16],[63,118,30,17]],
+      [[96,46,31,19],[67,23,23,22],[124,23,23,22],[50,90,17,19],
+        [140,74,13,12],[112,122,34,14]]
+    ],
+    jack:[
+      [[104,42,21,29],[87,87,27,17],[146,76,12,10]],
+      [[103,44,25,25],[93,69,17,12],[150,70,14,12],[83,85,19,12]],
+      [[106,54,11,8],[39,72,13,15],[154,92,14,17]]
+    ],
+    principal:[
+      [[106,44,19,26],[60,70,14,15],[138,103,15,11]],
+      [[99,44,24,25],[53,69,15,15],[141,102,16,11]],
+      [[81,48,9,11],[52,98,11,14],[152,59,12,17]]
+    ],
+    commander:[
+      [[85,43,19,23],[60,104,24,15],[120,73,12,11]],
+      [[82,41,23,23],[56,101,23,15],[125,73,12,11]],
+      [[112,43,11,16],[41,101,18,16],[119,76,12,13]]
+    ],
+    agent:[
+      [[106,44,17,19],[63,71,13,13],[136,72,13,14]],
+      [[102,42,20,21],[66,70,14,15],[132,69,14,15]],
+      [[112,49,13,19],[62,71,17,16],[136,71,17,16]]
+    ],
+    zen:[
+      [[89,38,18,21],[89,68,33,21],[58,161,20,23],[132,162,23,24]],
+      [[92,43,32,22],[97,73,42,25],[60,151,31,32],[143,63,39,26]],
+      [[101,48,24,20],[100,78,49,25],[91,148,63,44]]
+    ],
+    vampire:[
+      [[100,45,17,23],[94,83,31,25]],
+      [[106,50,42,29],[101,77,58,31]],
+      [[106,55,42,32],[136,62,17,19],[66,106,16,15]]
+    ],
+    bomber:[
+      [[99,31,16,16],[67,38,11,15],[124,89,12,15]],
+      [[100,34,14,17],[62,51,30,24],[125,69,21,31]],
+      [[105,39,16,19],[55,72,25,33],[127,67,24,31]]
+    ]
+  };
+  const runningSkinRegions = {
+    zen:[
+      [[115,43,19,19],[94,78,50,45],[93,151,69,49]],
+      [[97,47,20,21],[96,71,39,36],[94,152,64,49]],
+      [[96,47,26,31],[94,76,52,41],[94,144,61,44]]
+    ],
+    vampire:[
+      [[118,45,19,19],[94,78,56,36],[139,64,20,19]],
+      [[95,42,22,22],[95,75,43,34]],
+      [[95,44,26,26],[136,64,23,21],[66,106,17,16]]
+    ],
+    bomber:[
+      [[111,33,19,20],[71,84,34,22],[130,61,28,25]],
+      [[98,33,18,19],[60,76,26,31],[120,64,24,21]],
+      [[99,33,20,22],[63,75,29,32],[124,66,29,27]]
+    ]
+  };
+  const rearStrideRegions = {
+    gamer:[
+      [[54,91,12,14],[141,85,14,13],[74,141,10,9],[124,128,11,9]],
+      [[33,105,13,15],[156,60,16,17],[51,148,11,10],[118,140,12,10]],
+      [[58,94,12,14],[141,89,14,14],[70,131,11,10],[126,141,12,10]]
+    ],
+    jack:[
+      [[38,70,10,14],[154,93,12,13]],
+      [[38,71,10,14],[157,85,11,14]],
+      [[37,73,10,14],[156,96,11,14]]
+    ],
+    principal:[
+      [[51,94,11,13],[151,58,12,14]],
+      [[42,105,11,13],[154,65,12,14]],
+      [[51,97,11,13],[154,56,12,14]]
+    ],
+    commander:[
+      [[36,100,15,15]],[[24,94,15,13]],[[47,107,15,15]]
+    ]
+  };
+
+  // The soft skin masks select a material first, then follow similar sprite pixels
+  // across the edge of the painted region so dark shading and seams fill in too.
+  function fillSkinEdges(data,width,initial) {
+    let mask=initial;
+    for(let pass=0;pass<3;pass++) {
+      const next=mask.slice();
+      function grow(from,to) {
+        if(to<0 || to>=mask.length || next[to]>=250 || data[to*4+3]<30) return;
+        const point=to*4,other=from*4;
+        const distance=Math.abs(data[point]-data[other])+Math.abs(data[point+1]-data[other+1])+
+          Math.abs(data[point+2]-data[other+2]);
+        if(distance<23 || (initial[to]>100 && distance<52)) next[to]=255;
+      }
+      for(let pixel=0;pixel<mask.length;pixel++) {
+        if (mask[pixel]<245) continue;
+        const x=pixel%width,y=Math.floor(pixel/width);
+        if(x%192>0) grow(pixel,pixel-1);
+        if(x%192<191 && x+1<width) grow(pixel,pixel+1);
+        if(y%192>0) grow(pixel,pixel-width);
+        if(y%192<191) grow(pixel,pixel+width);
+      }
+      mask=next;
+    }
+    return mask;
+  }
+
   function paintRegion(x,y,cx,cy,rx,ry) {
     return clamp((1-((x-cx)/rx)**2-((y-cy)/ry)**2)*5,0,1);
   }
@@ -311,7 +460,7 @@ const battleFighters = (() => {
     }
   }
 
-  function skinTint(kind,red,green,blue,x,y,brightness) {
+  function skinTint(kind,red,green,blue,x,y,running) {
     const bodyY=y%192, bodyX=x%192;
     const row=Math.floor(y/192),column=Math.floor(x/192);
     const frame=eyeFrames[kind]?.[row]?.[column];
@@ -337,7 +486,7 @@ const battleFighters = (() => {
         ? [(frame[0]+(frame[2]??frame[0]))/2-(row===0?2:1),frame[1]+10]
         : soldierRearFace[column];
       const cheek=paintRegion(bodyX,bodyY,fx,fy,frame?19:9,frame?17:11);
-      const ear=frame?paintRegion(bodyX,bodyY,fx-16,fy-2,7,9):0;
+      const ear=frame?paintRegion(bodyX,bodyY,fx-18,fy-2,9,10):0;
       const face=Math.max(cheek,ear,paintRegion(bodyX,bodyY,nx,ny,11,7));
       const arms=Math.max(paintRegion(bodyX,bodyY,ax,ay,10,9),
         paintRegion(bodyX,bodyY,bx,by,11,9),paintRegion(bodyX,bodyY,bx+15,by-4,8,8));
@@ -350,21 +499,39 @@ const battleFighters = (() => {
     if (kind==='gummy') {
       const [ax,ay,lx,ly,rx,ry]=gummySkinRegions[row][column];
       const faceX=frame ? (frame[0]+(frame[2]??frame[0]))/2-(row===0?8:4) : 0;
-      const face=frame ? paintRegion(bodyX,bodyY,faceX,frame[1]+4,20,15) : 0;
+      const face=frame ? paintRegion(bodyX,bodyY,faceX,frame[1]+6,22,17) : 0;
       const body=Math.max(paintRegion(bodyX,bodyY,ax,ay,8,12),
-        paintRegion(bodyX,bodyY,lx,ly,10,7),paintRegion(bodyX,bodyY,rx,ry,10,7));
-      const peach=clamp(Math.min((red-(face?57:88))/27,(red-green-7)/15,
-        (green-red*(face?.33:.46))/12,(green-blue+2)/14),0,1);
+        paintRegion(bodyX,bodyY,lx,ly,11,8),paintRegion(bodyX,bodyY,rx,ry,11,8));
+      const peach=clamp(Math.min((red-(face?45:66))/22,(red-green-3)/10,
+        (green-red*(face?.33:.43))/9,(green-blue+3)/9),0,1);
       return Math.max(face,body)*peach;
     }
-    const peach=Math.min((red-green-7)/15,(green-blue-4)/10,
-      (green-red*.51)/20,(blue-red*.29)/18,(red-65)/55);
-    const catFur=kind==='cat' && bodyY<112 ? Math.min((red-green-9)/17,(green-blue-8)/16,(red-95)/45) : 0;
-    const mouseFur=kind==='chuck' && bodyY>23 && bodyY<76
-      ? Math.min((27-(Math.max(red,green,blue)-Math.min(red,green,blue)))/18,(brightness-50)/64) : 0;
-    const vampireSkin=kind==='vampire'
-      ? Math.min((red-95)/35,(green-50)/32,(blue-green+12)/20,(red-green-4)/15) : 0;
-    return bodyY>128 && kind!=='zen' ? 0 : clamp(Math.max(peach,catFur,mouseFur,vampireSkin),0,1);
+    const eyeGrid=running ? runningEyeFrames[kind] : eyeFrames[kind];
+    const baseEye=eyeGrid?.[row]?.[0];
+    const poseEye=eyeGrid?.[row]?.[column];
+    const dx=poseEye && baseEye ? poseEye[0]-baseEye[0] : 0;
+    const dy=poseEye && baseEye ? poseEye[1]-baseEye[1] : 0;
+    const regions=(running ? runningSkinRegions[kind] : skinRegions[kind])[row];
+    let region=0;
+    for(const [index,[cx,cy,rx,ry]] of regions.entries()) {
+      // Heads shift with the eye landmarks. The limb regions leave room for the stride.
+      region=Math.max(region,paintRegion(bodyX,bodyY,cx+(index===0?dx:0),
+        cy+(index===0?dy:0),rx,ry));
+    }
+    const strideRegions=row===2 && column>0 ? rearStrideRegions[kind]?.[column-1] : null;
+    if(strideRegions) {
+      for(const [cx,cy,rx,ry] of strideRegions) region=Math.max(region,paintRegion(bodyX,bodyY,cx,cy,rx,ry));
+    }
+    const warm=Math.min((red-39)/21,(red-green-3)/10,(green-blue+2)/9,
+      (green-red*.38)/10,(blue-red*.22)/12);
+    const fur=kind==='cat'
+      ? Math.min((red-45)/21,(red-blue+8)/12,(green-red*.39)/15)
+      : kind==='chuck'
+        ? Math.min((red-46)/20,(red-blue+15)/14,(62-(red-green))/15,(48-(green-blue))/12)
+        : 0;
+    const pale=kind==='vampire'
+      ? Math.min((red-72)/22,(green-27)/22,(blue-green+16)/14,(red-green-4)/12) : 0;
+    return region*clamp(Math.max(warm,fur,pale),0,1);
   }
 
   // Glass outlines in source pixels, with the small per-pose shifts in the atlas.
@@ -436,18 +603,27 @@ const battleFighters = (() => {
     const data = pixels.data;
     const eyes = zombieEyeMask(pixels,kind,running);
     const screen = kind==='pizzeria' ? robotDisplayPixels(data,sheet.width,sheet.height) : null;
-    const outfitTone=['gummy','banana','soldier'].includes(kind)?1:.91;
+    let skinMask;
+    if(kind!=='pizzeria') {
+      const initial=new Uint8ClampedArray(data.length/4);
+      for(let pixel=0;pixel<initial.length;pixel++) {
+        const point=pixel*4;
+        if(!data[point+3])continue;
+        initial[pixel]=255*skinTint(kind,data[point],data[point+1],data[point+2],
+          pixel%sheet.width,Math.floor(pixel/sheet.width),running);
+      }
+      skinMask=fillSkinEdges(data,sheet.width,initial);
+    }
     for (let i=0;i<data.length;i+=4) {
       if (!data[i+3]) continue;
       const red=data[i], green=data[i+1], blue=data[i+2];
       const brightness = .21*red+.72*green+.07*blue;
-      const x=(i/4)%sheet.width,y=Math.floor(i/(sheet.width*4));
-      const skin = kind==='pizzeria' ? 0 : skinTint(kind,red,green,blue,x,y,brightness);
+      const skin = (skinMask?.[i/4] ?? 0)/255;
       // Keep the original red, purple and gold wardrobe. Shift warmer skin tones
       // along the original lighting so painted shadows still read on a small sprite.
-      data[i] = red*outfitTone+(22+brightness*.47-red*outfitTone)*skin;
-      data[i+1] = green*outfitTone+(39+brightness*.84-green*outfitTone)*skin;
-      data[i+2] = blue*outfitTone+(14+brightness*.46-blue*outfitTone)*skin;
+      data[i] = red+(22+brightness*.47-red)*skin;
+      data[i+1] = green+(39+brightness*.84-green)*skin;
+      data[i+2] = blue+(14+brightness*.46-blue)*skin;
       if (screen?.[i/4]) {
         data[i]=10+red*.32;
         data[i+1]=112+green*.55;

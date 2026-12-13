@@ -315,6 +315,7 @@ const arenaOverview = (() => {
     for (const [x,y,w,h] of map.grass) mapInk.fillRect(x,y,w,h);
     mapInk.fillStyle='#a38366';
     for (const [x,y,w,h] of map.walls) mapInk.fillRect(x,y,w,h);
+    meteorGas.drawArea(mapInk,true);
     mapInk.strokeStyle='#fff2b9';
     mapInk.lineWidth=1.8/zoom;
     const width=canvas.width/camera.scale, height=canvas.height/camera.scale;
@@ -330,6 +331,13 @@ const arenaOverview = (() => {
       mapInk.arc(actor.x,actor.y,(actor===player?5:4)/zoom,0,TAU);
       mapInk.fill();
       mapInk.stroke();
+    }
+    for (const zombie of meteorGas.zombies) {
+      if (!visibleOnMap(zombie)) continue;
+      mapInk.fillStyle='#dbfc65';
+      mapInk.beginPath();
+      mapInk.arc(zombie.x,zombie.y,3/zoom,0,TAU);
+      mapInk.fill();
     }
     if (markVisibleTo(player)) {
       mapInk.lineWidth=2.4/zoom;

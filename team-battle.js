@@ -63,6 +63,7 @@ const teamBattle = (() => {
 
   function knockout(victim, attacker, side) {
     if (survival || !homes.has(victim) || winner !== null || !attacker || victim.side === side) return;
+    if (side!==0 && side!==1) return;
     score[side]++;
     if (attacker === player) personal++;
     friendMatch.recordKnockout(attacker);
@@ -89,7 +90,8 @@ const teamBattle = (() => {
     }
     // Retain identity so projectiles, summons, and map objects keep their original owner.
     for (const field of Object.keys(actor)) delete actor[field];
-    Object.assign(actor,home,{x:best.x,y:best.y,hp:home.max,spawnUntil:time+1.5});
+    const {x,y} = meteorGas.respawnPosition(best);
+    Object.assign(actor,home,{x,y,hp:home.max,spawnUntil:time+1.5});
     friendMatch.clearGuestRecharge(actor);
     if (actor === player) {
       mech = cooldown = fireTimer = catTaps = tankTaps = catTapTimer = tankTapTimer = 0;

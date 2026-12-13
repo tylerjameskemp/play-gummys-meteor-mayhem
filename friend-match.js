@@ -129,7 +129,8 @@ const friendMatch = (()=>{
   }
 
   const actorFields=['x','y','r','hp','max','side','kind','angle','hit','lastWalk','walkPhase','walkAngle','brawlId',
-    'onlineName','stun','mech','spawnUntil','grassTime','shieldUntil','rapidUntil','webTimer','yaw'];
+    'onlineName','stun','mech','spawnUntil','grassTime','shieldUntil','rapidUntil','webTimer','yaw','gasTickAt'];
+  const zombieFields=[...actorFields,'zombie','swipeUntil','riseUntil'];
   const shotFields=['x','y','vx','vy','radius','color','rocket','bobType','snack','padIndex','dude','hankRound','prize'];
   const grenadeFields=['x','y','t','gummy','hankBomb','bobBomb','dude','attachedTo'];
   const effectFields=['x','y','r','t','life','max','color','pixel','w','h'];
@@ -141,6 +142,7 @@ const friendMatch = (()=>{
     return {
       time, player:pick(guestActor,actorFields), enemies:pack(other,actorFields),
       allies:pack(allies,actorFields), bullets:pack(bullets,shotFields), grenades:pack(grenades,grenadeFields),
+      gasStartedAt:meteorGas.startedAt, zombies:pack(meteorGas.zombies,zombieFields),
       puddles:pack(puddles,effectFields), particles:pack(particles,effectFields), strikes:pack(airstrikes,effectFields),
       ping:arenaOverview.sharedMark(guestActor),
       cooldown:guestCharge, blue:$('#bluePoints').textContent, red:$('#redPoints').textContent, guestKnockouts,
@@ -154,6 +156,7 @@ const friendMatch = (()=>{
     time=frame.time;
     player=frame.player;
     enemies=frame.enemies;
+    meteorGas.receive(frame.gasStartedAt,frame.zombies);
     if (enemies[0]) enemies[0].onlineName=partner;
     allies=frame.allies;
     bullets=frame.bullets;

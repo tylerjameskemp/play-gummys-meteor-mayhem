@@ -83,10 +83,63 @@ const battleFighters = (() => {
 
   function appearance(actor, kind, isPlayer) {
     let art = roster[kind];
-    if (kind==='agent' && actor.jawbreakers>0) art=agentBazooka;
-    if (kind==='soldier' && (isPlayer ? mech : actor.mech)>0) art=soldierMech;
-    if (kind==='tank' && (!isPlayer || tankMode)) art=tankVehicle;
+    if (!actor.zombie) {
+      if (kind==='agent' && actor.jawbreakers>0) art=agentBazooka;
+      if (kind==='soldier' && (isPlayer ? mech : actor.mech)>0) art=soldierMech;
+      if (kind==='tank' && (!isPlayer || tankMode)) art=tankVehicle;
+    }
     return art && art.image.complete && art.image.naturalWidth>0 ? art : null;
+  }
+
+  const zombieSheets = new WeakMap();
+  function zombieSheet(source) {
+    if (zombieSheets.has(source)) return zombieSheets.get(source);
+    const sheet = document.createElement('canvas');
+    sheet.width = source.width;
+    sheet.height = source.height;
+    const ink = sheet.getContext('2d');
+    ink.drawImage(source,0,0);
+    const pixels = ink.getImageData(0,0,sheet.width,sheet.height);
+    const data = pixels.data;
+    for (let i=0;i<data.length;i+=4) {
+      if (!data[i+3]) continue;
+      const brightness = .21*data[i]+.72*data[i+1]+.07*data[i+2];
+      data[i] = 13+brightness*.53;
+      data[i+1] = 30+brightness*.94;
+      data[i+2] = 9+brightness*.44;
+    }
+    ink.putImageData(pixels,0,0);
+    zombieSheets.set(source,sheet);
+    return sheet;
+  }
+
+  // Eye anchors for each original fighter, in normalized side and front frame coordinates.
+  const zombieEyes = {
+    gummy:[.623,.326,.564,.366], soldier:[.593,.251,.526,.273],
+    tank:[.610,.268,.535,.300], gamer:[.621,.282,.557,.324],
+    cat:[.614,.205,.559,.253], army:[.594,.249,.545,.274],
+    dude:[.623,.252,.522,.290], bob:[.599,.219,.525,.251],
+    banana:[.593,.253,.545,.284], teacher:[.604,.240,.536,.266],
+    agent:[.603,.222,.542,.277], commander:[.592,.226,.529,.275],
+    principal:[.604,.246,.516,.290], jack:[.619,.255,.548,.278],
+    chuck:[.631,.262,.542,.278], hank:[.609,.258,.539,.294],
+    pizzeria:[.607,.273,.532,.305], zen:[.575,.207,.51,.240],
+    vampire:[.559,.230,.52,.225], bomber:[.544,.202,.51,.224]
+  };
+
+  function glowZombieEyes(kind, row, size, top, directional) {
+    if (row===2) return;
+    const eyes = zombieEyes[kind];
+    const front = directional && row===1;
+    const x = eyes[front?2:0]*size-size/2;
+    const y = top+eyes[front?3:1]*size;
+    ctx.save();
+    ctx.filter = 'none';
+    ctx.shadowColor = '#ebff6c';
+    ctx.shadowBlur = 3;
+    circle(x+(front?2.6:0),y,1.45,'#fffb7a');
+    if (front) circle(x-2.6,y,1.45,'#fffb7a');
+    ctx.restore();
   }
 
   const fighterScale = .57;
@@ -128,7 +181,10 @@ const battleFighters = (() => {
     const vehicle = art.vehicle === true;
     const size = fighterScale * (vehicle ? 133 : zen ? 121 : 112);
     ctx.save();
-    ctx.translate(actor.x + (actor.stun > 0 ? Math.sin(time*45)*3 : 0), actor.y);
+    const swipe = actor.zombie && actor.swipeUntil>time
+      ? Math.sin((actor.swipeUntil-time)/.14*Math.PI)*6 : 0;
+    ctx.translate(actor.x + (actor.stun > 0 ? Math.sin(time*45)*3 : 0)+Math.cos(actor.angle??0)*swipe,
+      actor.y+Math.sin(actor.angle??0)*swipe);
     ctx.scale(sizeScale,sizeScale);
     ctx.fillStyle = 'rgba(39,56,20,.3)';
     ctx.beginPath();
@@ -156,8 +212,9 @@ const battleFighters = (() => {
     const sy = (running ? row : turning ? pose-4 : atlasPose!==undefined ? Math.floor(atlasPose/3) : vehicle ? 0 : row)*192;
     const flightLift = bat ? 17+2*Math.sin(time*25) : 0;
     const top = -size+(zen ? 6 : 8)*fighterScale+(turning&&pose===4?8:0)-flightLift;
-    if (teamBattle.active) teamBattle.drawOutline(image,sx,sy,192,192,size,top,sideOf(actor));
-    ctx.drawImage(image,sx,sy,192,192,-size/2,top,size,size);
+    if (teamBattle.active && !actor.zombie) teamBattle.drawOutline(image,sx,sy,192,192,size,top,sideOf(actor));
+    ctx.drawImage(actor.zombie?zombieSheet(image):image,sx,sy,192,192,-size/2,top,size,size);
+    if (actor.zombie) glowZombieEyes(kind,row,size,top,running||atlasPose===undefined);
     ctx.restore();
     if ((kind==='tank' && actor.shieldUntil>time) || actor===controlled || (isPlayer && enemyControl>0)) {
       ctx.save();

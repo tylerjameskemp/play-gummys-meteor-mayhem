@@ -10,11 +10,13 @@ const arenaOverview = (() => {
   const focus = {x:0,y:0};
   const pingDuration = 6000;
   const soloRecipients = 2;
-  let watching=false, choosingPing=false, gesture, marked, nextPing=0, serial=0, route;
+  let watching=false, choosingPing=false, gesture, marked, nextPing=0, serial=0;
+  const routes=new Map();
 
   function reset() {
     watching=choosingPing=false;
-    gesture=marked=route=null;
+    gesture=marked=null;
+    routes.clear();
     nextPing=0;
     $('#app').classList.remove('spectating','choosing-ping');
     spectator.hidden=true;
@@ -38,7 +40,7 @@ const arenaOverview = (() => {
     }
     $('#app').classList.add('spectating');
     spectator.hidden=false;
-    $('#spectatorResult').hidden=teamBattle.active;
+    $('#spectatorResult').hidden=teamBattle.active || zombieApocalypse.active();
     pingButton.hidden=false;
     $('#spectatorMessage').textContent='Spectating';
   }
@@ -93,7 +95,7 @@ const arenaOverview = (() => {
 
   function pingable(actor,viewer) {
     return actor && actor!==viewer && actor.hp>0 && !(actor.spawnUntil>time) &&
-      (!teamBattle.active || actor.side!==viewer.side);
+      (!(teamBattle.active || zombieApocalypse.active()) || actor.side!==viewer.side);
   }
 
   function markVisibleTo(viewer) {
@@ -101,7 +103,7 @@ const arenaOverview = (() => {
   }
 
   function showMark(actor,viewer,now) {
-    const team = teamBattle.active;
+    const team = teamBattle.active || zombieApocalypse.active();
     const available = [player,...enemies].filter(fighter =>
       fighter!==actor && fighter!==viewer && fighter.hp>0 &&
       (!team || fighter.side===viewer.side));
@@ -149,13 +151,14 @@ const arenaOverview = (() => {
     return marked.actor;
   }
 
-  function routeGrid() {
+  function routeGrid(radius) {
     const columns=Math.ceil(map.width/36), rows=Math.ceil(map.height/36);
     const width=map.width/columns, height=map.height/rows;
     const cells=Array.from({length:columns*rows},(_,index)=>({
       x:(index%columns+.5)*width,y:(Math.floor(index/columns)+.5)*height
     }));
-    const open=cells.map(cell=>!map.walls.some(wall=>circleRect(cell.x,cell.y,19,wall)));
+    const open=cells.map(cell=>cell.x>=radius && cell.x<=map.width-radius &&
+      cell.y>=radius && cell.y<=map.height-radius && !map.walls.some(wall=>circleRect(cell.x,cell.y,radius,wall)));
     return {columns,rows,cells,open,width,height,goal:-1,steps:[]};
   }
 
@@ -174,7 +177,9 @@ const arenaOverview = (() => {
   }
 
   function pingWaypoint(actor,target) {
-    route ??= routeGrid();
+    const radius=actor.boss?actor.r:19;
+    if (!routes.has(radius)) routes.set(radius,routeGrid(radius));
+    const route=routes.get(radius);
     const {cells,open}=route;
     const goal=gridCell(target,route);
     if(goal!==route.goal) {
@@ -224,7 +229,7 @@ const arenaOverview = (() => {
 
   function targetNear(point,radius,onMap=false) {
     let target=null, nearest=radius;
-    for (const actor of enemies) {
+    for (const actor of zombieApocalypse.active()?meteorGas.zombies:enemies) {
       if (!pingable(actor,player)) continue;
       const distance=Math.hypot(point.x-actor.x,point.y-actor.y+(onMap?0:22));
       if (distance>=nearest) continue;

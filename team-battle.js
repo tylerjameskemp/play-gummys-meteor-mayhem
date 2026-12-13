@@ -12,16 +12,15 @@ const teamBattle = (() => {
   const picker = document.querySelector('#battleMode');
   const mission = document.querySelector('.menu-footer p');
   const soloMission = mission.textContent;
-  picker.onchange = () => {
+  function missionText() {
     const squadSize = squadSizes[picker.value];
     if (squadSize) {
-      mission.textContent = `Fight for Blue with ${squadSize-1} ${squadSize===2?'teammate':'teammates'}. Three lives per fighter. Last team standing wins.`;
-    } else {
-      mission.textContent = picker.value === 'teams'
-        ? 'Fight for Blue. Both teams respawn. First team to 12 knockouts wins.'
-        : soloMission;
+      return `Fight for Blue with ${squadSize-1} ${squadSize===2?'teammate':'teammates'}. Three lives per fighter. Last team standing wins.`;
     }
-  };
+    return picker.value === 'teams'
+      ? 'Fight for Blue. Both teams respawn. First team to 12 knockouts wins.'
+      : soloMission;
+  }
 
   function startRound() {
     const squadSize = squadSizes[picker.value];
@@ -167,6 +166,6 @@ const teamBattle = (() => {
       ctx.drawImage(sheets[side],sx/2,sy/2,sw/2,sh/2,-size/2+dx,top+dy,size,size);
     }
   }
-  return {startRound, knockout, resolveFrame, finishSurvival, drawOutline, colors,
+  return {startRound, knockout, resolveFrame, finishSurvival, drawOutline, colors, missionText,
     get active(){return active;}};
 })();

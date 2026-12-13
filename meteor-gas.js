@@ -122,9 +122,12 @@ const meteorGas = (() => {
     expose(player,area,hero);
     for (const rival of enemies) expose(rival,area,rival.kind);
     for (const ally of allies) expose(ally,area);
+    updateZombies(dt,[player,...enemies,...allies]);
+  }
+
+  function updateZombies(dt,fighters) {
     zombies = zombies.filter(zombie=>zombie.hp>0);
-    const living = [player,...enemies,...allies];
-    for (const zombie of zombies) chase(zombie,living,dt);
+    for (const zombie of zombies) if (!zombie.boss && zombie!==controlled && !zombie.controlLink) chase(zombie,fighters,dt);
   }
 
   function respawnPosition(home) {
@@ -199,6 +202,7 @@ const meteorGas = (() => {
   function drawZombies() {
     for (const zombie of zombies) {
       if (zombie.hp<=0) continue;
+      if (zombie.boss) { zombieApocalypse.drawBoss(zombie); continue; }
       const art = battleFighters.appearance(zombie,zombie.kind,false);
       if (art) battleFighters.draw(zombie,false,zombie.kind,art);
       if (zombie.swipeUntil>time) {
@@ -220,6 +224,6 @@ const meteorGas = (() => {
     zombies = Array.isArray(remoteZombies) ? remoteZombies : [];
   }
 
-  return {reset,update,respawnPosition,hud,drawArea,drawZombies,receive,
+  return {reset,update,updateZombies,respawnPosition,hud,drawArea,drawZombies,receive,
     get zombies(){return zombies;},get startedAt(){return startedAt;}};
 })();

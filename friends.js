@@ -18,7 +18,9 @@ const gummyFriends = (() => {
   const matches = document.querySelector('#friendBrawls');
   const launch = document.querySelector('#friendsLaunch');
   const browserOnline = location.protocol !== 'file:';
-  let session, me, refreshTask, syncTask, profileTask, connecting, room;
+  let session, me, refreshTask, syncTask, profileTask, connecting;
+  const rooms=new Map();
+  let outgoingSquad=[], joinAttempt=0;
   let lastLists = '';
   try { session=JSON.parse(localStorage.getItem(storageKey)||'null'); } catch {}
 
@@ -178,11 +180,15 @@ const gummyFriends = (() => {
   }
 
   function render(data) {
+    const apocalypse=battleMode.value==='zombies';
+    const mode=apocalypse?'zombies':'teams';
+    outgoingSquad=data.brawls.filter(invite=>invite.host===me.id&&invite.mode==='zombies');
+    document.querySelector('#zombieInviteHint').hidden=!apocalypse;
     const incoming = data.brawls.filter(brawl=>brawl.guest===me.id&&brawl.status==='pending');
     const count = data.requests.length+incoming.length;
     launch.querySelector('b').hidden=!count;
     launch.querySelector('b').textContent=count;
-    const lists=JSON.stringify([data.friends,data.requests,data.brawls]);
+    const lists=JSON.stringify([mode,data.friends,data.requests,data.brawls]);
     if (lists===lastLists) return;
     lastLists=lists;
     requests.replaceChildren();
@@ -195,19 +201,21 @@ const gummyFriends = (() => {
     const mapNames=maps.map(map=>map.name);
     matches.replaceChildren();
     for (const request of incoming) {
-      line(matches,request.username,`Team Battle · ${mapNames[request.mapIndex]}`,[
+      const modeName=request.mode==='zombies'?'Zombie Apocalypse':'Team Battle';
+      line(matches,request.username,`${modeName} · ${mapNames[request.mapIndex]}`,[
         button('Accept',reply('reply_brawl',request.id,true)),button('Ignore',reply('reply_brawl',request.id,false),true)
       ]);
     }
-    for (const invited of data.brawls.filter(brawl=>brawl.host===me.id&&brawl.status==='pending')) {
-      line(matches,invited.username,'Waiting for them to join',[
-        button('Cancel',async()=>{await api('close_brawl',{id:invited.id});await sync();},true)
-      ]);
+    for (const invited of data.brawls.filter(brawl=>brawl.host===me.id&&(brawl.status==='pending'||brawl.mode==='zombies'))) {
+      const pending=invited.status==='pending';
+      const actions=pending?[button('Cancel',async()=>{await api('close_brawl',{id:invited.id});await sync();},true)]:[];
+      line(matches,invited.username,pending?'Waiting for them to accept':'Invite accepted',actions);
     }
     friendList.replaceChildren();
     for(const friend of data.friends) {
-      const play=friend.online ? [button('Play',async()=>{
-        await api('invite_brawl',{id:friend.id,mapIndex:selected});
+      const alreadyInvited=data.brawls.some(invite=>invite.host===me.id&&invite.guest===friend.id);
+      const play=friend.online&&!alreadyInvited ? [button(apocalypse?'Invite':'Play',async()=>{
+        await api('invite_brawl',{id:friend.id,mapIndex:apocalypse?zombieApocalypse.mapIndex:selected,mode});
         await sync();
       })] : [];
       line(friendList,friend.username,friend.online?'Online':'Offline',play);
@@ -220,12 +228,17 @@ const gummyFriends = (() => {
   async function sync() {
     if (!session || document.hidden || profileTask) return;
     if (!syncTask) syncTask=(async()=>{
-      const data=await api('sync');
+      const data=await api('sync',{zombieApocalypse:true});
       setProfile(data.me);
       render(data);
-      const invite=data.brawls.find(brawl=>brawl.status==='accepted');
-      if (invite && !connecting && !room && state==='menu' &&
-        !document.querySelector('#playerProfileDialog[open], #gameUpdate[open]')) await join(invite);
+      if (connecting || state!=='menu' ||
+        document.querySelector('#playerProfileDialog[open], #gameUpdate[open]')) return;
+      for (const invite of data.brawls) {
+        if (state!=='menu' || invite.status!=='accepted' || rooms.has(invite.id)) continue;
+        const sameSquad=rooms.size===1 && friendMatch.waiting && invite.mode==='zombies' && invite.host===me.id
+          && Array.from(rooms.values()).every(open=>open.mode==='zombies'&&open.host===me.id);
+        if (!rooms.size || sameSquad) await join(invite);
+      }
     })().finally(()=>{syncTask=null;});
     return syncTask;
   }
@@ -241,26 +254,33 @@ const gummyFriends = (() => {
   }
 
   async function join(invite) {
+    const attempt=joinAttempt;
     connecting=invite.id;
     status.textContent=`Connecting to ${invite.username}…`;
     if (!dialog.open) dialog.showModal();
+    let connection;
     try {
       const token=await accessToken();
-      const connection=await gummyMatchRelay.open(host,key,token,invite.id);
-      room=invite.id;
+      connection=await gummyMatchRelay.open(host,key,token,invite.id);
+      if (attempt!==joinAttempt || state!=='menu') { connection.close(); return; }
+      rooms.set(invite.id,invite);
+      if (invite.mode==='zombies') status.textContent='Waiting for the full squad…';
       friendMatch.connect(connection,invite.host===me.id,invite.mapIndex,invite.username,reason=>{
-        const ended=room;
-        room=null;
-        if (ended) api('close_brawl',{id:ended}).catch(()=>{});
+        rooms.delete(invite.id);
+        api('close_brawl',{id:invite.id}).catch(()=>{});
         if (reason) {
           if (!dialog.open) dialog.showModal();
           status.textContent=reason;
         }
         sync().catch(()=>{});
-      },()=>dialog.close());
+      },()=>dialog.close(),{mode:invite.mode,ownName:me.username,onWaiting:(ready,required)=>{
+        if (invite.mode==='zombies') status.textContent=`Waiting for friends · ${ready} of ${required} connected`;
+      }});
     } catch {
+      connection?.close();
+      rooms.delete(invite.id);
       await api('close_brawl',{id:invite.id}).catch(()=>{});
-      status.textContent='Could not join that brawl. Send a new invite to try again.';
+      if (attempt===joinAttempt) status.textContent='Could not join that brawl. Send a new invite to try again.';
     } finally { connecting=null; }
   }
 
@@ -270,13 +290,15 @@ const gummyFriends = (() => {
     if (!dialog.open) dialog.showModal();
     sync().catch(error=>{status.textContent=error.message;});
   });
-  document.querySelector('#friendsClose').addEventListener('click',()=>{
-    if (friendMatch.waiting) friendMatch.leave();
-    dialog.close();
-  });
+  document.querySelector('#friendsClose').addEventListener('click',()=>dialog.close());
   document.querySelector('#friendsSkip').addEventListener('click',()=>dialog.close());
   dialog.addEventListener('close',()=>{
-    if (friendMatch.waiting) friendMatch.leave();
+    if (friendMatch.waiting || connecting) {
+      joinAttempt++;
+      const pending=outgoingSquad.filter(invite=>!rooms.has(invite.id));
+      friendMatch.leave();
+      for (const invite of pending) api('close_brawl',{id:invite.id}).catch(()=>{});
+    }
     if (!session) try { localStorage.setItem(skipKey,'true'); } catch {}
   });
   signup.addEventListener('submit',event=>{

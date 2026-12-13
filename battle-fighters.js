@@ -272,6 +272,24 @@ const battleFighters = (() => {
     return origin;
   }
 
+  function drawZombieFace(kind,x,y,size) {
+    const art=appearance({zombie:true},kind,false);
+    if (!art) return;
+    const source=art.sheet ? art.sheet() : art.image;
+    const row=Number(eyeFrames[kind].length>1);
+    const eyes=eyeFrames[kind][row][0];
+    const width=kind==='gummy' ? 120 : 95;
+    const left=clamp((eyes[0]+eyes.at(-2))/2-width/2,0,192-width);
+    const top=Math.max(0,eyes[1]-41);
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x,y,size*.49,size*.44,0,0,TAU);
+    ctx.clip();
+    ctx.drawImage(zombieSheet(source,kind,false),left,row*192+top,width,73,
+      x-size/2,y-size*.43,size,size*.86);
+    ctx.restore();
+  }
+
   function draw(actor, isPlayer, kind, art, sizeScale = 1) {
     const walking = time - (actor.lastWalk ?? -1) < .12;
     const zen = kind==='zen';
@@ -323,7 +341,9 @@ const battleFighters = (() => {
     const sy = (running ? row : turning ? pose-4 : atlasPose!==undefined ? Math.floor(atlasPose/3) : vehicle ? 0 : row)*192;
     const flightLift = bat ? 17+2*Math.sin(time*25) : 0;
     const top = -size+(zen ? 6 : 8)*fighterScale+(turning&&pose===4?8:0)-flightLift;
-    if (teamBattle.active && !actor.zombie) teamBattle.drawOutline(image,sx,sy,192,192,size,top,sideOf(actor));
+    if ((teamBattle.active || zombieApocalypse.active()) && !actor.zombie) {
+      teamBattle.drawOutline(image,sx,sy,192,192,size,top,sideOf(actor));
+    }
     const sprite = actor.zombie ? zombieSheet(image,kind,running) : image;
     ctx.drawImage(sprite,sx,sy,192,192,-size/2,top,size,size);
     ctx.restore();
@@ -337,5 +357,5 @@ const battleFighters = (() => {
     }
   }
 
-  return {appearance, draw, muzzle, fighterScale};
+  return {appearance, draw, drawZombieFace, muzzle, fighterScale};
 })();

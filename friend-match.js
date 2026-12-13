@@ -56,9 +56,8 @@ const gummyMatchRelay = {
 const friendMatch = (()=>{
   const updateInterval=55;
   const onlineRoster=['gummy','soldier','bob','tank','army'];
-  let relay, hosting, arena, partner, onEnd, onStart, guestActor, running, previous;
-  let input={}, command=0, lastCommand=0, guestCharge=0, guestFire=0, guestKnockouts=0;
-  let intervalStamp=0, peerStamp=0, startedAt=0;
+  const peers=new Map();
+  let match, command=0, intervalStamp=0;
 
   function controls() {
     if (state!=='playing') return {x:0,y:0,angle:player.angle,fire:false,command};
@@ -68,20 +67,34 @@ const friendMatch = (()=>{
   }
 
   function beginRound() {
-    battleMode.value='teams';
-    selectMap(arena);
+    battleMode.value=match.mode;
+    selectMap(match.arena);
     hero='gummy';
     show('#lobby',false);
-    running=true;
+    match.running=true;
     start();
     $('#again').textContent='BACK TO LOBBY';
     $('#quit').textContent='LEAVE BRAWL';
-    onStart();
+    match.onStart();
   }
 
   function configureFighters() {
-    if (!relay||!hosting) return;
-    guestActor=enemies.reduce((closest,actor)=>!closest||dist(player,actor)<dist(player,closest)?actor:closest,null);
+    if (!match) return;
+    if (match.mode==='zombies') {
+      enemies=[];
+      if (!match.hosting) return;
+      player.brawlId=0;
+      player.onlineName=match.name;
+      for (const peer of peers.values()) {
+        peer.actor={...player,brawlId:enemies.length+1,kind:'gummy',onlineName:peer.name};
+        enemies.push(peer.actor);
+      }
+      return;
+    }
+    if (!match.hosting) return;
+    const peer=peers.values().next().value;
+    const guestActor=enemies.reduce((closest,actor)=>!closest||dist(player,actor)<dist(player,closest)?actor:closest,null);
+    peer.actor=guestActor;
     enemies.forEach((actor,index)=>{
       actor.kind=actor===guestActor?'gummy':onlineRoster[index%onlineRoster.length];
       actor.hp=actor.max=HERO_HP[actor.kind];
@@ -89,7 +102,7 @@ const friendMatch = (()=>{
     });
     player.hp=player.max=HERO_HP.gummy;
     player.brawlId=0;
-    guestActor.onlineName=partner;
+    guestActor.onlineName=peer.name;
     for (const [dx,dy] of [[76,38],[-76,38],[76,-38],[-76,-38],[0,84],[0,-84]]) {
       const point={x:player.x+dx,y:player.y+dy};
       const r=guestActor.r;
@@ -103,56 +116,62 @@ const friendMatch = (()=>{
   }
 
   function driveGuest(dt) {
-    if (!running||!hosting||!guestActor||guestActor.hp<=0) return;
-    guestFire=Math.max(0,guestFire-dt);
-    guestCharge=Math.max(0,guestCharge-dt);
-    if (performance.now()-peerStamp>350||guestActor.stun>0) return;
-    const speed=220*(inEnemyPuddle(guestActor)?.75:1)*(guestActor.webTimer>0?0:1);
-    move(guestActor,input.x*speed*dt,input.y*speed*dt);
-    guestActor.angle=input.angle;
-    if (input.fire&&guestFire<=0) {
-      shoot(guestActor,guestActor.angle,false,2);
-      guestFire=.14;
-    }
-    if (input.command!==lastCommand) {
-      lastCommand=input.command;
-      if (guestCharge>0) return;
-      grenades.push({owner:guestActor,x:guestActor.x,y:guestActor.y,vx:Math.cos(input.angle)*420,
+    if (!match?.running || !match.hosting) return;
+    const now=performance.now();
+    for (const peer of peers.values()) {
+      const {actor,input}=peer;
+      if (!actor || actor.hp<=0) continue;
+      peer.fire=Math.max(0,peer.fire-dt);
+      peer.charge=Math.max(0,peer.charge-dt);
+      if (now-peer.lastSeen>350 || actor.stun>0) continue;
+      const speed=220*(inEnemyPuddle(actor)?.75:1)*(actor.webTimer>0?0:1);
+      move(actor,input.x*speed*dt,input.y*speed*dt);
+      actor.angle=input.angle;
+      if (input.fire && peer.fire<=0) {
+        shoot(actor,actor.angle,false,2);
+        peer.fire=.14;
+      }
+      if (input.command===peer.lastCommand) continue;
+      peer.lastCommand=input.command;
+      if (peer.charge>0) continue;
+      grenades.push({owner:actor,x:actor.x,y:actor.y,vx:Math.cos(input.angle)*420,
         vy:Math.sin(input.angle)*420,t:2,gummy:true});
-      guestCharge=10;
+      peer.charge=10;
     }
   }
 
   const actorFields=['x','y','r','hp','max','side','kind','angle','hit','lastWalk','walkPhase','walkAngle','brawlId',
-    'onlineName','stun','mech','spawnUntil','grassTime','shieldUntil','rapidUntil','webTimer','yaw','gasTickAt'];
-  const zombieFields=[...actorFields,'zombie','swipeUntil','riseUntil'];
+    'onlineName','stun','mech','spawnUntil','grassTime','shieldUntil','rapidUntil','webTimer','yaw','gasTickAt','lives','reviveAt'];
+  const zombieFields=[...actorFields,'zombie','swipeUntil','riseUntil','boss','shielded','openUntil','slamAt'];
   const shotFields=['x','y','vx','vy','radius','color','rocket','bobType','snack','padIndex','dude','hankRound','prize'];
   const grenadeFields=['x','y','t','gummy','hankBomb','bobBomb','dude','attachedTo'];
   const effectFields=['x','y','r','t','life','max','color','pixel','w','h'];
   const pick=(value,fields)=>Object.fromEntries(fields.filter(key=>value[key]!==undefined).map(key=>[key,key==='attachedTo'?!!value[key]:value[key]]));
   const pack=(values,fields)=>values.slice(-200).map(value=>pick(value,fields));
 
-  function snapshot() {
-    const other=[{...player,kind:'gummy'},...enemies.filter(actor=>actor!==guestActor)];
+  function snapshot(peer) {
+    const other=[{...player,kind:'gummy'},...enemies.filter(actor=>actor!==peer.actor)];
     return {
-      time, player:pick(guestActor,actorFields), enemies:pack(other,actorFields),
+      time, player:pick(peer.actor,actorFields), enemies:pack(other,actorFields),
       allies:pack(allies,actorFields), bullets:pack(bullets,shotFields), grenades:pack(grenades,grenadeFields),
       gasStartedAt:meteorGas.startedAt, zombies:pack(meteorGas.zombies,zombieFields),
       puddles:pack(puddles,effectFields), particles:pack(particles,effectFields), strikes:pack(airstrikes,effectFields),
-      ping:arenaOverview.sharedMark(guestActor),
-      cooldown:guestCharge, blue:$('#bluePoints').textContent, red:$('#redPoints').textContent, guestKnockouts,
-      result:state==='result'?$('#resultTitle').textContent:null
+      ping:arenaOverview.sharedMark(peer.actor),
+      cooldown:peer.charge, blue:$('#bluePoints').textContent, red:$('#redPoints').textContent, guestKnockouts:peer.knockouts,
+      result:state==='result'?$('#resultTitle').textContent:null,
+      apocalypse:match.mode==='zombies'?zombieApocalypse.pack():undefined
     };
   }
 
-  function applySnapshot(frame) {
+  function applySnapshot(frame, peer) {
     if (!frame.player||!Number.isFinite(frame.player.x)||!Array.isArray(frame.enemies)) return;
-    if (!running) beginRound();
+    if (match.mode==='zombies' && !frame.apocalypse) return;
+    if (!match.running) beginRound();
     time=frame.time;
     player=frame.player;
     enemies=frame.enemies;
     meteorGas.receive(frame.gasStartedAt,frame.zombies);
-    if (enemies[0]) enemies[0].onlineName=partner;
+    if (enemies[0]) enemies[0].onlineName=peer.name;
     allies=frame.allies;
     bullets=frame.bullets;
     grenades=frame.grenades;
@@ -164,7 +183,8 @@ const friendMatch = (()=>{
     $('#redPoints').textContent=frame.red;
     $('#myKnockouts').textContent=frame.guestKnockouts;
     arenaOverview.receiveMark(frame.ping);
-    if (frame.result&&state==='playing') {
+    if (match.mode==='zombies') zombieApocalypse.receive(frame.apocalypse);
+    else if (frame.result && state==='playing') {
       finish(frame.result==='BLUE WINS!');
       $('#resultLabel').textContent='ONLINE TEAM BATTLE';
       $('#resultTitle').textContent=frame.result;
@@ -172,92 +192,109 @@ const friendMatch = (()=>{
     if (state==='playing') updateHud();
   }
 
-  function connect(connection,host,mapIndex,name,ended,started) {
-    relay=connection;
-    hosting=host;
-    arena=mapIndex;
-    partner=name;
-    onEnd=ended;
-    onStart=started;
-    previous={hero,selected,mode:battleMode.value,again:$('#again').innerHTML,quit:$('#quit').textContent};
-    running=false;
-    startedAt=peerStamp=performance.now();
-    intervalStamp=command=lastCommand=guestFire=guestCharge=guestKnockouts=0;
-    input={x:0,y:0,angle:0,fire:false,command:0};
-    relay.receive=(event,body)=>{
-      if(event==='leave'){ end('Your friend left the brawl.'); return; }
-      if(hosting&&event==='ready'){
-        peerStamp=performance.now();
-        if(!running)beginRound();
-      } else if(hosting&&event==='input'&&body&&Number.isFinite(body.angle)&&Number.isFinite(body.x)&&Number.isFinite(body.y)){
-        peerStamp=performance.now();
-        const length=Math.max(1,Math.hypot(body.x,body.y));
-        input={x:body.x/length,y:body.y/length,angle:body.angle,fire:body.fire===true,
-          command:Number.isInteger(body.command)?body.command:lastCommand};
-      } else if(hosting&&running&&event==='ping'&&Number.isInteger(body?.id)&&guestActor?.hp<=0){
-        const target=body.id===player.brawlId?player:enemies.find(actor=>actor.brawlId===body.id);
-        arenaOverview.pingFighter(target,guestActor);
-      } else if(!hosting&&event==='snapshot'&&body){
-        peerStamp=performance.now();
-        applySnapshot(body);
-      }
-    };
-    relay.disconnected=()=>end('Lost the match connection. Invite your friend again to retry.');
+  function receive(peer,event,body) {
+    if (event==='leave') { disconnect(peer,'Your friend left the brawl.'); return; }
+    if (!match.hosting) {
+      if (event==='snapshot' && body) { peer.lastSeen=performance.now(); applySnapshot(body,peer); }
+      if (event==='waiting') peer.lastSeen=performance.now();
+      return;
+    }
+    if (event==='ready') {
+      peer.lastSeen=performance.now();
+      if (match.running) return;
+      peer.ready=true;
+      const total=Array.from(peers.values()).filter(member=>member.ready).length;
+      match.onWaiting(total,match.required);
+      if (total===match.required) beginRound();
+    } else if (event==='input' && body && Number.isFinite(body.angle) && Number.isFinite(body.x) && Number.isFinite(body.y)) {
+      peer.lastSeen=performance.now();
+      // Clamp before normalizing so very large input values cannot overflow into NaN.
+      const x=clamp(body.x,-2,2), y=clamp(body.y,-2,2);
+      const length=Math.max(1,Math.hypot(x,y));
+      peer.input={x:x/length,y:y/length,angle:body.angle,fire:body.fire===true,
+        command:Number.isInteger(body.command)?body.command:peer.lastCommand};
+    } else if (match.running && event==='ping' && Number.isInteger(body?.id) && peer.actor?.hp<=0) {
+      const target=[player,...enemies,...meteorGas.zombies].find(actor=>actor.brawlId===body.id);
+      arenaOverview.pingFighter(target,peer.actor);
+    }
+  }
+
+  function connect(connection,host,mapIndex,name,ended,started,{mode='teams',ownName,onWaiting=()=>{}}={}) {
+    if (!match) {
+      match={hosting:host,arena:mapIndex,mode,name:ownName,onStart:started,onWaiting,running:false,required:mode==='zombies'?2:1,
+        previous:{hero,selected,mode:battleMode.value,again:$('#again').innerHTML,quit:$('#quit').textContent}};
+      intervalStamp=command=0;
+    }
+    if (match.running || match.mode!==mode || match.arena!==mapIndex || match.hosting!==host ||
+        peers.size>=(host?match.required:1)) throw Error('The current brawl is already full.');
+    const peer={connection,name,onEnd:ended,lastSeen:performance.now(),ready:false,charge:0,fire:0,
+      lastCommand:0,knockouts:0,input:{x:0,y:0,angle:0,fire:false,command:0}};
+    peers.set(connection,peer);
+    connection.receive=(event,body)=>receive(peer,event,body);
+    connection.disconnected=()=>disconnect(peer,'Lost the match connection.');
+  }
+
+  function closePeer(peer,reason,sendLeave) {
+    peers.delete(peer.connection);
+    peer.connection.disconnected=()=>{};
+    peer.connection.receive=()=>{};
+    if (sendLeave) peer.connection.send('leave');
+    peer.connection.close();
+    peer.onEnd?.(reason);
+  }
+
+  function disconnect(peer,reason) {
+    if (match?.hosting && match.mode==='zombies' && !match.running && peers.size>1) {
+      closePeer(peer,reason,false);
+    } else menu(reason);
   }
 
   function tick(now) {
-    if(!relay) return;
-    const timeout=running?8500:18000;
-    if(now-(running?peerStamp:startedAt)>timeout&&state!=='result') {
-      end('The other player is no longer connected.');
-      return;
+    if (!match) return;
+    const timeout=match.running?8500:18000;
+    for (const peer of peers.values()) {
+      if (now-peer.lastSeen>timeout && state!=='result') { disconnect(peer,'The other player is no longer connected.'); return; }
     }
-    if(now-intervalStamp<updateInterval) return;
+    if (now-intervalStamp<(match.running?updateInterval:750)) return;
     intervalStamp=now;
-    if(hosting&&running) relay.send('snapshot',snapshot());
-    else if(!hosting&&running) {
-      relay.send('input',controls());
-      aimTouch.tapped=false;
+    for (const peer of peers.values()) {
+      if (match.hosting) {
+        if (match.running) peer.connection.send('snapshot',snapshot(peer));
+        else if (match.mode==='zombies') peer.connection.send('waiting');
+      } else if (match.running) {
+        peer.connection.send('input',controls());
+        aimTouch.tapped=false;
+      } else peer.connection.send('ready');
     }
-    else if(!hosting) relay.send('ready');
   }
 
   function leave(reason) {
-    if (!relay) return;
-    const connection=relay;
-    relay=null;
-    running=false;
-    guestActor=null;
-    connection.disconnected=()=>{};
-    connection.send('leave');
-    connection.close();
+    if (!match) return;
+    const {previous}=match;
+    match=null;
     $('#again').innerHTML=previous.again;
     $('#quit').textContent=previous.quit;
     hero=previous.hero;
     battleMode.value=previous.mode;
     selectMap(previous.selected);
     refreshShop();
-    const callback=onEnd;
-    onEnd=null;
-    callback?.(reason);
+    for (const peer of peers.values()) closePeer(peer,reason,true);
   }
 
-  function end(reason) {
-    menu(reason);
+  function peerFor(actor) {
+    for (const peer of peers.values()) if (peer.actor===actor) return peer;
   }
-
   return {connect,tick,configureFighters,driveGuest,leave,
     sendPing(id){
-      if(!relay||!running||state!=='playing'||player.hp>0||!Number.isInteger(id))return false;
-      relay.send('ping',{id});
+      if (!match?.running || match.hosting || state!=='playing' || player.hp>0 || !Number.isInteger(id)) return false;
+      peers.values().next().value.connection.send('ping',{id});
       return true;
     },
-    isGuestActor:actor=>actor===guestActor,
-    recordKnockout(actor){if (actor===guestActor) guestKnockouts++;},
-    clearGuestRecharge(actor){if (actor===guestActor) guestFire=guestCharge=0;},
-    useGuestSuper(){if(state==='playing' && player.hp>0)command++;},
-    get guest(){return Boolean(relay&&!hosting);},
-    get waiting(){return Boolean(relay&&!running);},
-    get active(){return Boolean(relay);}
+    isGuestActor:actor=>Boolean(peerFor(actor)),
+    recordKnockout(actor){const peer=peerFor(actor); if(peer)peer.knockouts++;},
+    clearGuestRecharge(actor){const peer=peerFor(actor); if(peer)peer.fire=peer.charge=0;},
+    get guest(){return Boolean(match&&!match.hosting);},
+    get waiting(){return Boolean(match&&!match.running);},
+    get active(){return Boolean(match);}
   };
 })();

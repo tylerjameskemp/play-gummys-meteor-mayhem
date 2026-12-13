@@ -127,8 +127,8 @@ const battleFighters = (() => {
       [[90,30,102,32],[87,34,100,34],[94,36,108,34],[94,36,108,34]]
     ],
     banana: [
-      [[109,47],[110,46],[110,47],[110,47]],
-      [[97,47,113,46],[99,48,113,47],[97,49,112,50],[97,48,113,49]]
+      [[110,47],[110,46],[109,46],[113,47]],
+      [[99,48,113,51],[97,48,111,52],[99,49,112,53],[97,47,112,51]]
     ],
     teacher: [
       [[103,30],[103,29],[102,28],[108,30]],
@@ -184,7 +184,7 @@ const battleFighters = (() => {
   const eyeSizes = {
     gummy:[2.35,3.0], soldier:[4.1,3.6], gamer:[3.4,3.2], tank:[3.4,3.1],
     cat:[5.4,3.6], army:[3.7,3.0], dude:[5.0,3.5], bob:[3.3,3.1],
-    banana:[4.3,4.6], teacher:[3.8,3.1], pizzeria:[8.5,9.0], hank:[3.7,3.2],
+    banana:[2.8,3.05], teacher:[3.8,3.1], pizzeria:[8.5,9.0], hank:[3.7,3.2],
     chuck:[4.7,5.2], jack:[3.5,2.8], principal:[3.5,2.9], commander:[3.9,4.0],
     agent:[4.0,3.2], zen:[3.0,2.5], vampire:[4.7,3.8], bomber:[3.4,2.9]
   };
@@ -198,7 +198,7 @@ const battleFighters = (() => {
       for (const [column,eyes] of poses.entries()) {
         for (let eye=0;eye<eyes.length;eye+=2) {
           const cx = column*192+eyes[eye], cy = row*192+eyes[eye+1];
-          const farEye = row===0 && eye>0 && kind!=='pizzeria';
+          const farEye = eye>0 && ((row===0 && kind!=='pizzeria') || kind==='banana');
           const rx = farEye ? radiusX*.65 : radiusX;
           const ry = farEye ? radiusY*.8 : radiusY;
           for (let y=Math.ceil(cy-ry);y<=cy+ry;y++) {
@@ -208,7 +208,7 @@ const battleFighters = (() => {
               if (distance>=1 || data[point+3]<248) continue;
               const red=data[point], green=data[point+1], blue=data[point+2];
               const light=.21*red+.72*green+.07*blue;
-              if (kind==='gummy' && light>142) continue;
+              if ((kind==='gummy' || kind==='banana') && light>142) continue;
               // The robot's curved eyes are the cyan pixels on its original display.
               if (kind==='pizzeria' && !(green>red+4 && blue>red+4)) continue;
               // Feather the outermost edge only. The entire interior shares the gold palette.
@@ -238,6 +238,12 @@ const battleFighters = (() => {
     [[65,146,112,146],[65,146,104,143],[68,144,89,148],[63,143,106,145]],
     [[68,147,111,148],[68,142,109,148],[82,139,85,150],[71,140,109,150]]
   ];
+  const soldierArms = [
+    [[65,113,111,88],[39,84,118,86],[40,88,110,87],[36,88,117,83]],
+    [[52,108,115,88],[42,84,107,93],[49,95,91,97],[48,90,104,97]],
+    [[42,111,122,82],[47,82,135,79],[39,89,127,82],[44,82,139,82]]
+  ];
+  const soldierRearFace = [[103,61],[108,61],[109,62],[113,61]];
 
   function paintRegion(x,y,cx,cy,rx,ry) {
     return clamp((1-((x-cx)/rx)**2-((y-cy)/ry)**2)*5,0,1);
@@ -268,8 +274,6 @@ const battleFighters = (() => {
     const bodyY=y%192, bodyX=x%192;
     const row=Math.floor(y/192),column=Math.floor(x/192);
     const frame=eyeFrames[kind]?.[row]?.[column];
-    const inFace=frame && Math.abs(bodyX-(frame[0]+(frame[2]??frame[0]))/2)<26 &&
-      bodyY>=frame[1]-9 && bodyY<frame[1]+22;
     if (kind==='banana') {
       const [lx,ly,rx,ry]=bananaShins[row][column];
       const face=frame?paintRegion(bodyX,bodyY,frame[0]+(row===0?-5:7),frame[1]+4,18,16):0;
@@ -279,9 +283,18 @@ const battleFighters = (() => {
       return Math.max(face,arms,legs)*warmSkin;
     }
     if (kind==='soldier') {
-      if (bodyY>128) return 0;
-      return clamp(Math.min((red-(inFace?57:109))/29,
-        (red*(inFace?.84:.76)-green)/10,(green-blue-3)/13),0,1);
+      const [ax,ay,bx,by]=soldierArms[row][column];
+      const [fx,fy]=frame
+        ? [(frame[0]+(frame[2]??frame[0]))/2-(row===0?2:1),frame[1]+10]
+        : soldierRearFace[column];
+      const cheek=paintRegion(bodyX,bodyY,fx,fy,frame?19:9,frame?17:11);
+      const ear=frame?paintRegion(bodyX,bodyY,fx-16,fy-2,7,9):0;
+      const face=Math.max(cheek,ear);
+      const arms=Math.max(paintRegion(bodyX,bodyY,ax,ay,10,9),
+        paintRegion(bodyX,bodyY,bx,by,11,9),paintRegion(bodyX,bodyY,bx+15,by-4,8,8));
+      const peach=clamp(Math.min((red-(face?59:94))/26,
+        (red*(face?.82:.76)-green)/10,(green-blue-3)/13),0,1);
+      return Math.max(face,arms)*peach;
     }
     if (kind==='gummy') {
       const [ax,ay,lx,ly,rx,ry]=gummySkinRegions[row][column];
@@ -303,8 +316,33 @@ const battleFighters = (() => {
     return bodyY>128 && kind!=='zen' ? 0 : clamp(Math.max(peach,catFur,mouseFur,vampireSkin),0,1);
   }
 
-  function robotDisplayPixels(data,width) {
+  // Glass outlines in source pixels, with the small per-pose shifts in the atlas.
+  const robotGlass = [
+    {shape:[[112,52],[115,47],[121,44],[127,44],[131,47],[132,54],[132,69],[129,70],[119,68],[114,65],[112,60]],
+      offsets:[[0,0],[2,2],[3,5],[3,4]]},
+    {shape:[[87,49],[90,43],[95,39],[101,37],[113,39],[121,43],[126,48],[129,55],[128,61],[125,64],
+      [115,63],[104,62],[93,58],[88,55]],
+      offsets:[[0,0],[-1,2],[-2,6],[-1,4]]}
+  ];
+
+  function robotDisplayPixels(data,width,height) {
     const display=new Uint8Array(data.length/4);
+    const mask=document.createElement('canvas');
+    mask.width=width;
+    mask.height=height;
+    const ink=mask.getContext('2d');
+    for(const [row,{shape,offsets}] of robotGlass.entries()) {
+      for(const [column,[dx,dy]] of offsets.entries()) {
+        ink.beginPath();
+        for(const [index,[x,y]] of shape.entries()) {
+          if(index===0) ink.moveTo(column*192+x+dx,row*192+y+dy);
+          else ink.lineTo(column*192+x+dx,row*192+y+dy);
+        }
+        ink.closePath();
+        ink.fill();
+      }
+    }
+    const glass=ink.getImageData(0,0,width,height).data;
     for(const [row,poses] of eyeFrames.pizzeria.entries()) {
       for(const [column,[eyeX,eyeY,otherX,otherY]] of poses.entries()) {
         const offsetX=column*192, offsetY=row*192;
@@ -329,6 +367,9 @@ const battleFighters = (() => {
         }
       }
     }
+    for(let i=0;i<display.length;i++) {
+      if(glass[i*4+3]>=128 && data[i*4+3]>=235) display[i]=1;
+    }
     return display;
   }
 
@@ -343,8 +384,8 @@ const battleFighters = (() => {
     const pixels = ink.getImageData(0,0,sheet.width,sheet.height);
     const data = pixels.data;
     const eyes = zombieEyeMask(pixels,kind,running);
-    const screen = kind==='pizzeria' ? robotDisplayPixels(data,sheet.width) : null;
-    const outfitTone=kind==='gummy'||kind==='banana'?1:.91;
+    const screen = kind==='pizzeria' ? robotDisplayPixels(data,sheet.width,sheet.height) : null;
+    const outfitTone=['gummy','banana','soldier'].includes(kind)?1:.91;
     for (let i=0;i<data.length;i+=4) {
       if (!data[i+3]) continue;
       const red=data[i], green=data[i+1], blue=data[i+2];
@@ -358,7 +399,7 @@ const battleFighters = (() => {
       data[i+2] = blue*outfitTone+(14+brightness*.46-blue*outfitTone)*skin;
       if (screen?.[i/4]) {
         data[i]=10+red*.32;
-        data[i+1]=85+green*.6;
+        data[i+1]=112+green*.55;
         data[i+2]=34+blue*.32;
       }
     }

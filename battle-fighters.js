@@ -227,6 +227,21 @@ const battleFighters = (() => {
     [[117,71,5,3],[119,68,5,3],[120,71,5,3],[120,72,5,3]],
     [[118,84,8,4],[121,78,8,4],[121,82,8,4],[122,86,8,4]]
   ];
+  // Exposed arms and legs in each pose, measured on the original 192px cells.
+  const gummySkinRegions = [
+    [[98,94,92,131,91,145],[98,92,81,126,124,119],[101,95,99,136,109,125],[101,95,79,132,111,128]],
+    [[92,103,92,132,109,137],[99,98,87,124,124,124],[99,101,102,136,112,129],[96,105,82,131,111,132]],
+    [[115,96,86,130,106,146],[116,95,85,127,123,108],[113,98,96,135,107,126],[114,100,80,128,112,128]]
+  ];
+  const bananaShins = [
+    [[65,145,109,146],[62,143,107,145],[70,146,89,147],[64,140,109,144]],
+    [[65,146,112,146],[65,146,104,143],[68,144,89,148],[63,143,106,145]],
+    [[68,147,111,148],[68,142,109,148],[82,139,85,150],[71,140,109,150]]
+  ];
+
+  function paintRegion(x,y,cx,cy,rx,ry) {
+    return clamp((1-((x-cx)/rx)**2-((y-cy)/ry)**2)*5,0,1);
+  }
 
   function relaxZombieGummyMouth(data,width) {
     for (const [row,poses] of gummyMouths.entries()) {
@@ -251,14 +266,17 @@ const battleFighters = (() => {
 
   function skinTint(kind,red,green,blue,x,y,brightness) {
     const bodyY=y%192, bodyX=x%192;
-    const frame=eyeFrames[kind]?.[Math.floor(y/192)]?.[Math.floor(x/192)];
+    const row=Math.floor(y/192),column=Math.floor(x/192);
+    const frame=eyeFrames[kind]?.[row]?.[column];
     const inFace=frame && Math.abs(bodyX-(frame[0]+(frame[2]??frame[0]))/2)<26 &&
       bodyY>=frame[1]-9 && bodyY<frame[1]+22;
     if (kind==='banana') {
-      // The orange-brown skin and the saturated yellow outfit have separate palettes.
-      const pants=bodyY>108;
-      return clamp(Math.min((red-58)/32,(red*(pants?.65:.70)-green)/7,(green-blue-4)/16,
-        pants?(blue-red*.16)/9:1),0,1);
+      const [lx,ly,rx,ry]=bananaShins[row][column];
+      const face=frame?paintRegion(bodyX,bodyY,frame[0]+(row===0?-5:7),frame[1]+4,18,16):0;
+      const arms=Math.max(paintRegion(bodyX,bodyY,66,86,14,8),paintRegion(bodyX,bodyY,118,85,12,8));
+      const legs=Math.max(paintRegion(bodyX,bodyY,lx,ly,10,7),paintRegion(bodyX,bodyY,rx,ry,10,7));
+      const warmSkin=clamp(Math.min((red-60)/25,(red*.68-green)/7,(green-blue-4)/14),0,1);
+      return Math.max(face,arms,legs)*warmSkin;
     }
     if (kind==='soldier') {
       if (bodyY>128) return 0;
@@ -266,11 +284,14 @@ const battleFighters = (() => {
         (red*(inFace?.84:.76)-green)/10,(green-blue-3)/13),0,1);
     }
     if (kind==='gummy') {
-      if (bodyY>147) return 0;
-      if (frame && bodyX>=frame[0]+(frame.length===2?4:8) &&
-          bodyY>frame[1]+(frame.length===2?10:15) && bodyY<frame[1]+47) return 0;
-      return clamp(Math.min((red-(inFace?57:92))/27,(red-green-7)/15,
-        (green-red*(inFace?.33:.48))/12,(green-blue+2)/14),0,1);
+      const [ax,ay,lx,ly,rx,ry]=gummySkinRegions[row][column];
+      const faceX=frame ? (frame[0]+(frame[2]??frame[0]))/2-(row===0?8:4) : 0;
+      const face=frame ? paintRegion(bodyX,bodyY,faceX,frame[1]+4,20,15) : 0;
+      const body=Math.max(paintRegion(bodyX,bodyY,ax,ay,8,12),
+        paintRegion(bodyX,bodyY,lx,ly,10,7),paintRegion(bodyX,bodyY,rx,ry,10,7));
+      const peach=clamp(Math.min((red-(face?57:88))/27,(red-green-7)/15,
+        (green-red*(face?.33:.46))/12,(green-blue+2)/14),0,1);
+      return Math.max(face,body)*peach;
     }
     const peach=Math.min((red-green-7)/15,(green-blue-4)/10,
       (green-red*.51)/20,(blue-red*.29)/18,(red-65)/55);
@@ -282,17 +303,33 @@ const battleFighters = (() => {
     return bodyY>128 && kind!=='zen' ? 0 : clamp(Math.max(peach,catFur,mouseFur,vampireSkin),0,1);
   }
 
-  function greenRobotScreen(data,point,red,green,blue,x,y) {
-    const row=Math.floor(y/192);
-    const frame=eyeFrames.pizzeria[row]?.[Math.floor(x/192)];
-    if (!frame) return;
-    const u=(x%192-(frame[0]+frame[2])/2)/(row===0?17:25);
-    const v=(y%192-(frame[1]+frame[3])/2-2)/15;
-    const coverage=clamp((1-u*u-v*v)*7,0,1)*clamp((87-red)/48,0,1);
-    if (coverage<=0) return;
-    data[point]+=(12+red*.32-data[point])*coverage;
-    data[point+1]+=(86+green*.64-data[point+1])*coverage;
-    data[point+2]+=(30+blue*.37-data[point+2])*coverage;
+  function robotDisplayPixels(data,width) {
+    const display=new Uint8Array(data.length/4);
+    for(const [row,poses] of eyeFrames.pizzeria.entries()) {
+      for(const [column,[eyeX,eyeY,otherX,otherY]] of poses.entries()) {
+        const offsetX=column*192, offsetY=row*192;
+        const left=offsetX+eyeX-(row===0?11:20), right=offsetX+otherX+(row===0?12:19);
+        const top=offsetY+Math.min(eyeY,otherY)-13, bottom=offsetY+Math.max(eyeY,otherY)+22;
+        const queue=[];
+        function visit(x,y) {
+          if(x<left || x>right || y<top || y>bottom) return;
+          const pixel=y*width+x, point=pixel*4;
+          if(display[pixel] || data[point+3]<235) return;
+          const red=data[point],green=data[point+1],blue=data[point+2];
+          if (red>70 || (red>green+7 && red>blue+10)) return;
+          display[pixel]=1;
+          queue.push(pixel);
+        }
+        visit(offsetX+eyeX,offsetY+eyeY);
+        visit(offsetX+otherX,offsetY+otherY);
+        visit(offsetX+Math.floor((eyeX+otherX)/2),offsetY+Math.floor((eyeY+otherY)/2)+5);
+        for(let i=0;i<queue.length;i++) {
+          const x=queue[i]%width,y=Math.floor(queue[i]/width);
+          visit(x-1,y);visit(x+1,y);visit(x,y-1);visit(x,y+1);
+        }
+      }
+    }
+    return display;
   }
 
   const zombieSheets = new WeakMap();
@@ -306,6 +343,8 @@ const battleFighters = (() => {
     const pixels = ink.getImageData(0,0,sheet.width,sheet.height);
     const data = pixels.data;
     const eyes = zombieEyeMask(pixels,kind,running);
+    const screen = kind==='pizzeria' ? robotDisplayPixels(data,sheet.width) : null;
+    const outfitTone=kind==='gummy'||kind==='banana'?1:.91;
     for (let i=0;i<data.length;i+=4) {
       if (!data[i+3]) continue;
       const red=data[i], green=data[i+1], blue=data[i+2];
@@ -314,10 +353,14 @@ const battleFighters = (() => {
       const skin = kind==='pizzeria' ? 0 : skinTint(kind,red,green,blue,x,y,brightness);
       // Keep the original red, purple and gold wardrobe. Shift warmer skin tones
       // along the original lighting so painted shadows still read on a small sprite.
-      data[i] = red*.88+(22+brightness*.47-red*.88)*skin;
-      data[i+1] = green*.92+(39+brightness*.84-green*.92)*skin;
-      data[i+2] = blue*.93+(14+brightness*.46-blue*.93)*skin;
-      if (kind==='pizzeria') greenRobotScreen(data,i,red,green,blue,x,y);
+      data[i] = red*outfitTone+(22+brightness*.47-red*outfitTone)*skin;
+      data[i+1] = green*outfitTone+(39+brightness*.84-green*outfitTone)*skin;
+      data[i+2] = blue*outfitTone+(14+brightness*.46-blue*outfitTone)*skin;
+      if (screen?.[i/4]) {
+        data[i]=10+red*.32;
+        data[i+1]=85+green*.6;
+        data[i+2]=34+blue*.32;
+      }
     }
     if (kind==='gummy') relaxZombieGummyMouth(data,sheet.width);
     for (const {point,light,weight} of eyes) {

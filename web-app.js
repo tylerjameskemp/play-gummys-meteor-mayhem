@@ -51,21 +51,72 @@
     const build = document.querySelector('meta[name="game-build"]')?.content;
     const lobby = document.querySelector('#lobby');
     const setup = document.querySelector('#menu');
+    const offer = document.querySelector('#gameUpdate');
+    const notice = document.querySelector('#gameUpdateNotice');
+    const update = document.querySelector('#gameUpdateNow');
+    const later = document.querySelector('#gameUpdateLater');
+    const updateStatus = document.querySelector('#gameUpdateStatus');
     let controller = workers.controller;
     let registration;
     let needsReload = false;
     let lastCheck = 0;
     let checking = false;
+    let deferred, applying;
 
-    function updateBetweenBrawls() {
+    function availableRelease() {
+      const waiting = registration?.waiting;
+      if (controller && waiting && waiting!==controller) return waiting;
+      return needsReload ? controller : null;
+    }
+
+    function offerUpdate(force = false) {
+      const release = availableRelease();
+      notice.hidden = !release;
+      if (!release || (!force && release===deferred)) return;
       const onMenu = !lobby.classList.contains('hidden') || !setup.classList.contains('hidden');
       if (document.hidden || !onMenu || document.querySelector('dialog[open]')) return;
-      if (needsReload) {
+      updateStatus.hidden = true;
+      offer.showModal();
+    }
+
+    function updateBetweenBrawls() {
+      if (applying && needsReload && (controller===applying || applying.state==='redundant')) {
         location.reload();
         return;
       }
-      registration?.waiting?.postMessage('activate-in-lobby');
+      offerUpdate();
     }
+
+    function deferUpdate() {
+      if (applying) return;
+      deferred = availableRelease();
+      offer.close();
+    }
+
+    notice.addEventListener('click',()=>offerUpdate(true));
+    later.addEventListener('click',deferUpdate);
+    offer.addEventListener('cancel',event=>{
+      event.preventDefault();
+      deferUpdate();
+    });
+    update.addEventListener('click',()=>{
+      const release = availableRelease();
+      if (!release || applying) return;
+      applying = release;
+      update.disabled = later.disabled = true;
+      updateStatus.textContent = 'Updating…';
+      updateStatus.hidden = false;
+      if (release===controller && needsReload) {
+        location.reload();
+        return;
+      }
+      release.postMessage('activate-in-lobby');
+      window.setTimeout(()=>{
+        applying = null;
+        update.disabled = later.disabled = false;
+        updateStatus.textContent = 'The update is taking longer than expected. Try again, or choose Later.';
+      },12000);
+    });
 
     async function checkForRelease(force = false) {
       if (document.hidden || !registration) return;

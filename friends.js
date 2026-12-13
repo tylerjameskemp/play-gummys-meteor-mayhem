@@ -225,7 +225,7 @@ const gummyFriends = (() => {
       render(data);
       const invite=data.brawls.find(brawl=>brawl.status==='accepted');
       if (invite && !connecting && !room && state==='menu' &&
-        !document.querySelector('#playerProfileDialog[open]')) await join(invite);
+        !document.querySelector('#playerProfileDialog[open], #gameUpdate[open]')) await join(invite);
     })().finally(()=>{syncTask=null;});
     return syncTask;
   }

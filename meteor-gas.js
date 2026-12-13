@@ -6,6 +6,8 @@ const meteorGas = (() => {
   const arrivalDelay = 2;
   const arrivalNotice = 3;
   const closingTime = 220;
+  const edgeInset = 32;
+  const edgeCurve = 52;
   const finalRadius = 115;
   const zombieSide = -1;
   const zombieSpeed = 122;
@@ -40,14 +42,23 @@ const meteorGas = (() => {
     zombies = [];
   }
 
-  function radius() {
-    const outer = Math.hypot(map.width,map.height)/2;
-    const progress = clamp((time-startedAt-arrivalDelay)/closingTime,0,1);
-    return outer + (finalRadius-outer)*progress;
+  function safeArea() {
+    const elapsed = time-startedAt-arrivalDelay;
+    const progress = 1-(1-clamp(elapsed/closingTime,0,1))**1.7;
+    const x = map.width/2, y = map.height/2;
+    return {
+      x,y,arrived:elapsed>=0,
+      halfWidth:finalRadius+(x-edgeInset-finalRadius)*(1-progress),
+      halfHeight:finalRadius+(y-edgeInset-finalRadius)*(1-progress),
+      corner:finalRadius+(edgeCurve-finalRadius)*(1-progress)
+    };
   }
 
-  function outside(actor, ring=radius()) {
-    return Math.hypot(actor.x-map.width/2,actor.y-map.height/2)>ring;
+  function outside(actor, area=safeArea()) {
+    if (!area.arrived) return false;
+    const dx = Math.max(0,Math.abs(actor.x-area.x)-area.halfWidth+area.corner);
+    const dy = Math.max(0,Math.abs(actor.y-area.y)-area.halfHeight+area.corner);
+    return dx*dx+dy*dy>area.corner*area.corner;
   }
 
   function rise(actor, kind) {
@@ -59,8 +70,8 @@ const meteorGas = (() => {
     });
   }
 
-  function expose(actor, ring, kind=null) {
-    if (actor.hp<=0 || actor.spawnUntil>time || !outside(actor,ring)) {
+  function expose(actor, area, kind=null) {
+    if (actor.hp<=0 || actor.spawnUntil>time || !outside(actor,area)) {
       actor.gasTickAt = undefined;
       return;
     }
@@ -107,31 +118,32 @@ const meteorGas = (() => {
   }
 
   function update(dt) {
-    const ring = radius();
-    expose(player,ring,hero);
-    for (const rival of enemies) expose(rival,ring,rival.kind);
-    for (const ally of allies) expose(ally,ring);
+    const area = safeArea();
+    expose(player,area,hero);
+    for (const rival of enemies) expose(rival,area,rival.kind);
+    for (const ally of allies) expose(ally,area);
     zombies = zombies.filter(zombie=>zombie.hp>0);
     const living = [player,...enemies,...allies];
     for (const zombie of zombies) chase(zombie,living,dt);
   }
 
   function retreat(rival, dt) {
-    if (!outside(rival) || !rival.gasTickAt || time < rival.gasTickAt-1.2) return false;
-    arenaOverview.approachPing(rival,{x:map.width/2,y:map.height/2},radius()*.75,146,dt);
+    if (!rival.gasTickAt || time < rival.gasTickAt-1.2) return false;
+    const area = safeArea();
+    if (!outside(rival,area)) return false;
+    arenaOverview.approachPing(rival,area,Math.min(area.halfWidth,area.halfHeight)*.75,146,dt);
     return true;
   }
 
   function respawnPosition(home) {
-    const ring = radius();
-    if (!outside(home,ring)) return home;
-    const center = {x:map.width/2,y:map.height/2};
-    const bound = Math.atan2(home.y-center.y,home.x-center.x);
+    const area = safeArea();
+    if (!outside(home,area)) return home;
+    const bound = Math.atan2(home.y-area.y,home.x-area.x);
     for (const fraction of [.82,.63,.43,.22,0]) {
       for (let turn=0;turn<12;turn++) {
         const angle=bound+(turn%2 ? 1 : -1)*Math.ceil(turn/2)*Math.PI/6;
-        const x=center.x+Math.cos(angle)*ring*fraction;
-        const y=center.y+Math.sin(angle)*ring*fraction;
+        const x=area.x+Math.cos(angle)*area.halfWidth*fraction;
+        const y=area.y+Math.sin(angle)*area.halfHeight*fraction;
         if (x<home.r || x>map.width-home.r || y<home.r || y>map.height-home.r ||
             map.walls.some(wall=>circleRect(x,y,home.r,wall)) ||
             (selected===7 && volcanoArena.inLava({x,y}))) continue;
@@ -152,36 +164,41 @@ const meteorGas = (() => {
   }
 
   function drawArea(ink, minimap=false) {
-    if ((state!=='playing' && state!=='paused') || time<startedAt+arrivalDelay) return;
-    const ring = radius();
-    const x = map.width/2;
-    const y = map.height/2;
+    if (state!=='playing' && state!=='paused') return;
+    const area = safeArea();
+    if (!area.arrived) return;
+    const {x,y,halfWidth,halfHeight,corner} = area;
+    const border = () => ink.roundRect(x-halfWidth,y-halfHeight,halfWidth*2,halfHeight*2,corner);
     ink.save();
     ink.beginPath();
     ink.rect(0,0,map.width,map.height);
-    ink.moveTo(x+ring,y);
-    ink.arc(x,y,ring,0,TAU);
-    if (minimap) {
-      ink.fillStyle = '#76e34970';
-    } else {
-      const fade = ink.createRadialGradient(x,y,ring,x,y,ring+150);
-      fade.addColorStop(0,'#2c9e4640');
-      fade.addColorStop(.25,'#7de73478');
-      fade.addColorStop(1,'#56bd2398');
-      ink.fillStyle = fade;
-    }
+    border();
+    ink.fillStyle = minimap ? '#76e34975' : '#68be3990';
     ink.fill('evenodd');
     ink.clip('evenodd');
-    ink.strokeStyle = minimap ? '#d6ff77' : '#c5fc589c';
-    ink.lineWidth = minimap ? 15 : 12;
     ink.beginPath();
-    ink.arc(x,y,ring+1,0,TAU);
+    border();
+    if (!minimap) {
+      ink.strokeStyle='#c5fc5848';
+      ink.lineWidth=40;
+      ink.stroke();
+    }
+    ink.strokeStyle = minimap ? '#d6ff77' : '#c5fc58e0';
+    ink.lineWidth = minimap ? 15 : 10;
     ink.stroke();
     if (!minimap) {
-      for (let i=0;i<34;i++) {
-        const angle=i*TAU/34+time*.055;
-        const wave=ring+20+28*(1+Math.sin(time*.8+i*2.3));
-        ink.drawImage(wisp,x+Math.cos(angle)*wave-57,y+Math.sin(angle)*wave-57);
+      for (let i=0;i<8;i++) {
+        const along=(i+.5+.23*Math.sin(time*.7+i))/4-1;
+        const horizontal=along*halfWidth, vertical=along*halfHeight;
+        const cutX=Math.max(0,Math.abs(horizontal)-halfWidth+corner);
+        const cutY=Math.max(0,Math.abs(vertical)-halfHeight+corner);
+        const wave=26+11*Math.sin(time*.8+i*2.3);
+        const outY=halfHeight-corner+Math.sqrt(corner*corner-cutX*cutX)+wave;
+        const outX=halfWidth-corner+Math.sqrt(corner*corner-cutY*cutY)+wave;
+        for (const sign of [-1,1]) {
+          ink.drawImage(wisp,x+horizontal-57,y+sign*outY-57);
+          ink.drawImage(wisp,x+sign*outX-57,y+vertical-57);
+        }
       }
     }
     ink.restore();

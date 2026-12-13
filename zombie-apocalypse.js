@@ -36,6 +36,7 @@ const zombieApocalypse = (() => {
   const bossBar = document.querySelector('#zombieBossBar');
   const bossValue = document.querySelector('#zombieBossHealth');
   const ground = document.createElement('canvas');
+  let paintedZone;
   let wave = 0, pending = 0, nextWaveAt = 0, nextSpawn = 0, serial = 0, gateOffset = 0, guardCount = 0;
   let outcome = null, boss = null, guestWindow = -1;
 
@@ -250,7 +251,9 @@ const zombieApocalypse = (() => {
   }
 
   function drawFloor(zone=map,previewWindow) {
-    if (ground.width!==zone.width || ground.height!==zone.height) {
+    const entries=zone===district ? districtGates : gates;
+    if (paintedZone!==zone) {
+      paintedZone=zone;
       ground.width=zone.width; ground.height=zone.height;
       const ink=ground.getContext('2d');
       const horizontal=zone.height/2-82, vertical=zone.width/2-69;
@@ -271,6 +274,7 @@ const zombieApocalypse = (() => {
         ink.strokeStyle='#252432'; ink.lineWidth=2; ink.beginPath();
         ink.moveTo(x-38,y+8); ink.lineTo(x-16,y+4); ink.lineTo(x-7,y-14); ink.lineTo(x+27,y-24); ink.stroke();
       }
+      for (const [index,[x,y]] of entries.entries()) drawStorefront(ink,x,y,index);
       for (const [x,y,w,h] of zone.walls) {
         ink.fillStyle='#181923aa'; ink.fillRect(x+7,y+10,w+10,h+10);
         ink.fillStyle='#282735'; ink.fillRect(x,y,w,h);
@@ -332,8 +336,50 @@ const zombieApocalypse = (() => {
     });
     if(state==='menu') return;
     const lit=previewWindow ?? (friendMatch.guest ? guestWindow : illuminatedWindow());
-    const entries=zone===district ? districtGates : gates;
     entries.forEach(([x,y],index)=>drawWindow(x,y,index===lit));
+  }
+
+  function drawStorefront(ink,x,y,index) {
+    ink.save();
+    ink.translate(x,y);
+    ink.fillStyle='#151c2c99';
+    ink.beginPath();
+    ink.ellipse(4,1,59,22,0,0,TAU);
+    ink.fill();
+    ink.fillStyle='#38445c';
+    ink.beginPath();
+    ink.moveTo(-53,-5); ink.lineTo(-54,-39); ink.lineTo(-45,-44); ink.lineTo(-43,-53);
+    ink.lineTo(-25,-51); ink.lineTo(-20,-45); ink.lineTo(-8,-47); ink.lineTo(-7,-54);
+    ink.lineTo(11,-55); ink.lineTo(18,-46); ink.lineTo(35,-46); ink.lineTo(40,-39);
+    ink.lineTo(52,-40); ink.lineTo(54,-8); ink.lineTo(37,-2); ink.lineTo(-36,-2);
+    ink.closePath();
+    ink.fill();
+    ink.clip();
+    for(let row=0;row<6;row++){
+      for(let column=0;column<9;column++){
+        const left=column*13-63+(row%2)*6, top=row*8-53;
+        ink.fillStyle=['#515974','#414f69','#49546c','#3b455c'][(index+row*3+column)%4];
+        ink.fillRect(left,top,12,7);
+      }
+    }
+    ink.strokeStyle='#242b3d';
+    ink.lineWidth=1.5;
+    ink.beginPath();
+    ink.moveTo(-39,-51); ink.lineTo(-35,-38); ink.lineTo(-44,-29); ink.lineTo(-39,-20);
+    ink.moveTo(37,-45); ink.lineTo(35,-32); ink.lineTo(44,-22); ink.lineTo(42,-13);
+    ink.stroke();
+    ink.restore();
+    ink.save();
+    ink.translate(x,y);
+    for(const side of [-1,1]) {
+      for(let piece=0;piece<6;piece++){
+        const left=side*(34+piece*4),top=(piece*piece+index*3)%16;
+        ink.fillStyle=['#3f4b63','#555b71','#30394e'][piece%3];
+        ink.beginPath(); ink.moveTo(left,top); ink.lineTo(left+side*6,top-4);
+        ink.lineTo(left+side*11,top-1); ink.lineTo(left+side*8,top+5); ink.fill();
+      }
+    }
+    ink.restore();
   }
 
   function drawWindow(x,y,lit) {
@@ -342,6 +388,11 @@ const zombieApocalypse = (() => {
       const light=ctx.createRadialGradient(x,y-16,4,x,y-13,82);
       light.addColorStop(0,'#fff1a8be'); light.addColorStop(1,'#e9964c00');
       ctx.fillStyle=light; ctx.fillRect(x-82,y-95,164,164);
+      const spill=ctx.createLinearGradient(x,y-6,x,y+49);
+      spill.addColorStop(0,'#ffcf886e'); spill.addColorStop(1,'#e9964c00');
+      ctx.fillStyle=spill;
+      ctx.beginPath(); ctx.moveTo(x-22,y-6); ctx.lineTo(x+22,y-6);
+      ctx.lineTo(x+43,y+49); ctx.lineTo(x-43,y+49); ctx.closePath(); ctx.fill();
     }
     ctx.fillStyle='#394559';
     ctx.beginPath();
@@ -349,6 +400,13 @@ const zombieApocalypse = (() => {
     ctx.lineTo(x+11,y-38); ctx.lineTo(x+28,y-32); ctx.lineTo(x+32,y+2); ctx.closePath(); ctx.fill();
     ctx.fillStyle=lit?'#ffdd89':'#171f37';
     ctx.fillRect(x-23,y-26,46,23);
+    if(lit) {
+      ctx.fillStyle='#654b64b8';
+      ctx.beginPath();
+      ctx.ellipse(x+5,y-14,5,6,0,0,TAU);
+      ctx.ellipse(x+5,y-4,9,6,0,Math.PI,TAU);
+      ctx.fill();
+    }
     ctx.fillStyle='#5d637d'; ctx.fillRect(x-29,y-3,58,4);
     ctx.fillStyle='#374055';
     ctx.beginPath(); ctx.moveTo(x-23,y-26); ctx.lineTo(x-9,y-26); ctx.lineTo(x-16,y-14);

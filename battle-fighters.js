@@ -238,15 +238,56 @@ const battleFighters = (() => {
     [[65,146,112,146],[65,146,104,143],[68,144,89,148],[63,143,106,145]],
     [[68,147,111,148],[68,142,109,148],[82,139,85,150],[71,140,109,150]]
   ];
+  // The banana and glove move together across the original 12 poses.
+  const bananaGrips = [
+    [[39,72],[40,73],[39,73],[43,75]],
+    [[37,69],[38,70],[38,70],[38,68]],
+    [[39,72],[38,71],[39,72],[38,73]]
+  ];
   const soldierArms = [
     [[65,113,111,88],[39,84,118,86],[40,88,110,87],[36,88,117,83]],
     [[52,108,115,88],[42,84,107,93],[49,95,91,97],[48,90,104,97]],
     [[42,111,122,82],[47,82,135,79],[39,89,127,82],[44,82,139,82]]
   ];
+  const soldierFingers = [
+    [[67,130,135,80],[32,101,145,80],[36,103,136,81],[34,86,145,79]],
+    [[51,130,131,87],[32,100,136,87],[40,101,126,88],[46,92,136,92]],
+    [[45,127,138,64],[43,101,150,65],[41,106,143,63],[35,100,154,61]]
+  ];
+  const soldierNecks = [
+    [[84,64],[91,64],[87,64],[94,64]],
+    [[83,67],[90,67],[84,70],[91,70]],
+    [[99,60],[111,60],[105,61],[114,62]]
+  ];
   const soldierRearFace = [[103,61],[108,61],[109,62],[113,61]];
 
   function paintRegion(x,y,cx,cy,rx,ry) {
     return clamp((1-((x-cx)/rx)**2-((y-cy)/ry)**2)*5,0,1);
+  }
+
+  function shadeBananaGrip(ink) {
+    ink.save();
+    ink.globalCompositeOperation='source-atop';
+    ink.lineCap='round';
+    for (const [row,poses] of bananaGrips.entries()) {
+      for (const [column,[x,y]] of poses.entries()) {
+        ink.save();
+        ink.translate(column*192+x,row*192+y);
+        for (const offset of [0,4]) {
+          ink.beginPath();
+          ink.moveTo(1,5+offset);
+          ink.quadraticCurveTo(0,-1+offset,7,offset);
+          ink.strokeStyle='#3f471f';
+          ink.lineWidth=4.25;
+          ink.stroke();
+          ink.strokeStyle=offset===0?'#8d994b':'#808b40';
+          ink.lineWidth=2.3;
+          ink.stroke();
+        }
+        ink.restore();
+      }
+    }
+    ink.restore();
   }
 
   function relaxZombieGummyMouth(data,width) {
@@ -276,25 +317,35 @@ const battleFighters = (() => {
     const frame=eyeFrames[kind]?.[row]?.[column];
     if (kind==='banana') {
       const [lx,ly,rx,ry]=bananaShins[row][column];
-      const face=frame?paintRegion(bodyX,bodyY,frame[0]+(row===0?-5:7),frame[1]+4,18,16):0;
-      const arms=Math.max(paintRegion(bodyX,bodyY,66,86,14,8),paintRegion(bodyX,bodyY,118,85,12,8));
+      const face=frame ? Math.max(
+        paintRegion(bodyX,bodyY,frame[0]+(row===0?0:6),frame[1]+8,row===0?13:18,18),
+        paintRegion(bodyX,bodyY,frame[0]+(row===0?-8:-2),frame[1]+22,10,10)
+      ) : 0;
+      const arms=Math.max(
+        paintRegion(bodyX,bodyY,row===0?69:68,87,16,10),
+        paintRegion(bodyX,bodyY,row===0?115:117,86,15,10)
+      );
       const legs=Math.max(paintRegion(bodyX,bodyY,lx,ly,10,7),paintRegion(bodyX,bodyY,rx,ry,10,7));
-      const warmSkin=clamp(Math.min((red-60)/25,(red*.68-green)/7,(green-blue-4)/14),0,1);
+      const warmSkin=clamp(Math.min((red-42)/18,(red*.81-green)/10,(green-blue-1)/8),0,1);
       return Math.max(face,arms,legs)*warmSkin;
     }
     if (kind==='soldier') {
       const [ax,ay,bx,by]=soldierArms[row][column];
+      const [lx,ly,rx,ry]=soldierFingers[row][column];
+      const [nx,ny]=soldierNecks[row][column];
       const [fx,fy]=frame
         ? [(frame[0]+(frame[2]??frame[0]))/2-(row===0?2:1),frame[1]+10]
         : soldierRearFace[column];
       const cheek=paintRegion(bodyX,bodyY,fx,fy,frame?19:9,frame?17:11);
       const ear=frame?paintRegion(bodyX,bodyY,fx-16,fy-2,7,9):0;
-      const face=Math.max(cheek,ear);
+      const face=Math.max(cheek,ear,paintRegion(bodyX,bodyY,nx,ny,11,7));
       const arms=Math.max(paintRegion(bodyX,bodyY,ax,ay,10,9),
         paintRegion(bodyX,bodyY,bx,by,11,9),paintRegion(bodyX,bodyY,bx+15,by-4,8,8));
       const peach=clamp(Math.min((red-(face?59:94))/26,
         (red*(face?.82:.76)-green)/10,(green-blue-3)/13),0,1);
-      return Math.max(face,arms)*peach;
+      const fingers=Math.max(paintRegion(bodyX,bodyY,lx,ly,9,6),paintRegion(bodyX,bodyY,rx,ry,6,10));
+      const fingerSkin=clamp(Math.min((red-73)/17,(red*.75-green)/8,(blue-red*.29)/13),0,1);
+      return Math.max(Math.max(face,arms)*peach,fingers*fingerSkin);
     }
     if (kind==='gummy') {
       const [ax,ay,lx,ly,rx,ry]=gummySkinRegions[row][column];
@@ -414,6 +465,7 @@ const battleFighters = (() => {
       }
     }
     ink.putImageData(pixels,0,0);
+    if (kind==='banana') shadeBananaGrip(ink);
     zombieSheets.set(source,sheet);
     return sheet;
   }

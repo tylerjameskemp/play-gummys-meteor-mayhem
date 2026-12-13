@@ -92,7 +92,7 @@ const battleFighters = (() => {
   }
 
   // Coordinates are the iris centers within each 192 px source frame, by pose.
-  // The back-facing row has no visible eyes. Masks preserve the original shading and alpha.
+  // The back-facing row has no visible eyes. The visible eyes get one continuous gold mask.
   const eyeFrames = {
     gummy: [
       [[115,63],[117,58],[118,62],[119,62]],
@@ -198,22 +198,21 @@ const battleFighters = (() => {
       for (const [column,eyes] of poses.entries()) {
         for (let eye=0;eye<eyes.length;eye+=2) {
           const cx = column*192+eyes[eye], cy = row*192+eyes[eye+1];
-          for (let y=Math.ceil(cy-radiusY);y<=cy+radiusY;y++) {
-            for (let x=Math.ceil(cx-radiusX);x<=cx+radiusX;x++) {
-              const distance = ((x-cx)/radiusX)**2+((y-cy)/radiusY)**2;
+          const farEye = row===0 && eye>0 && kind!=='pizzeria';
+          const rx = farEye ? radiusX*.65 : radiusX;
+          const ry = farEye ? radiusY*.8 : radiusY;
+          for (let y=Math.ceil(cy-ry);y<=cy+ry;y++) {
+            for (let x=Math.ceil(cx-rx);x<=cx+rx;x++) {
+              const distance = ((x-cx)/rx)**2+((y-cy)/ry)**2;
               const point = (y*width+x)*4;
               if (distance>=1 || data[point+3]<248) continue;
               const red=data[point], green=data[point+1], blue=data[point+2];
               const light=.21*red+.72*green+.07*blue;
-              // Keep pixels from the eye's original pigment. Bright warm areas
-              // around it are skin, while the robot has cyan display pixels.
-              const screen=green>red+8 && blue>red+8;
-              const amber=kind==='vampire' && green>blue+24;
-              const skin=light>65 && red>green+24 && red>blue+22;
-              if (kind==='pizzeria' && !screen) continue;
-              const weight = kind==='pizzeria' ? 1 : skin && !amber ?
-                Math.max(0,1-distance*3)*.72 : Math.min(1,(1-distance)*4);
-              if (weight>0) mask.push({point,light,weight});
+              // The robot's curved eyes are the cyan pixels on its original display.
+              if (kind==='pizzeria' && !(green>red+4 && blue>red+4)) continue;
+              // Feather the outermost edge only. The entire interior shares the gold palette.
+              const weight = kind==='pizzeria' ? 1 : Math.min(1,(1-distance)*10);
+              mask.push({point,light,weight});
             }
           }
         }
@@ -241,8 +240,10 @@ const battleFighters = (() => {
       data[i+2] = 9+brightness*.44;
     }
     for (const {point,light,weight} of eyes) {
-      const gold = [Math.max(58,Math.min(255,light*1.44+21)),
-        Math.max(40,Math.min(246,light*1.20+12)),light*.25];
+      const shade = Math.sqrt(light/255);
+      const gold = kind==='pizzeria'
+        ? [Math.min(255,light*1.48),Math.min(238,light*1.24),light*.18]
+        : [102+153*shade,66+174*shade,5+65*shade];
       for (let channel=0;channel<3;channel++) {
         data[point+channel] += (gold[channel]-data[point+channel])*weight;
       }

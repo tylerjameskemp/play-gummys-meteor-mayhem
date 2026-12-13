@@ -4,6 +4,8 @@ const gummyFriends = (() => {
   const host = gummyFriendsConfig.host;
   const key = gummyFriendsConfig.publishableKey;
   const storageKey = 'gummy-friends-session-v1';
+  const profileKey = 'gummy-friends-profile-v1';
+  const guestAvatarKey = 'gummy-guest-avatar';
   const skipKey = 'gummy-friends-skipped-v1';
   const dialog = document.querySelector('#friendsDialog');
   const status = document.querySelector('#friendsStatus');
@@ -16,9 +18,26 @@ const gummyFriends = (() => {
   const matches = document.querySelector('#friendBrawls');
   const launch = document.querySelector('#friendsLaunch');
   const browserOnline = location.protocol !== 'file:';
-  let session, me, refreshTask, syncTask, connecting, room;
+  let session, me, refreshTask, syncTask, profileTask, connecting, room;
   let lastLists = '';
   try { session=JSON.parse(localStorage.getItem(storageKey)||'null'); } catch {}
+
+  function cachedProfile() {
+    try {
+      const claims = session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+      const cached = JSON.parse(localStorage.getItem(profileKey));
+      if (cached?.id === JSON.parse(atob(claims)).sub) return cached;
+    } catch {}
+    return null;
+  }
+
+  function setProfile(profile) {
+    if (profile?.id===me?.id && profile?.username===me?.username && profile?.avatar===me?.avatar) return;
+    me=profile;
+    if (profile) try { localStorage.setItem(profileKey,JSON.stringify(profile)); } catch {}
+    document.querySelector('#friendsUsername').textContent=profile?.username || '';
+    window.dispatchEvent(new Event('gummy-profile-change'));
+  }
 
   function saveSession(next) {
     session=next;
@@ -26,6 +45,7 @@ const gummyFriends = (() => {
       if (next) localStorage.setItem(storageKey,JSON.stringify(next));
       else localStorage.removeItem(storageKey);
     } catch {}
+    if (!next) setProfile(null);
   }
 
   async function accessToken() {
@@ -86,6 +106,7 @@ const gummyFriends = (() => {
       try {
         localStorage.setItem(storageKey,JSON.stringify(result.session));
         session = result.session;
+        setProfile(cachedProfile());
       } catch {
         progress = previous;
         saveProgress();
@@ -157,7 +178,6 @@ const gummyFriends = (() => {
   }
 
   function render(data) {
-    document.querySelector('#friendsUsername').textContent=data.me.username;
     const incoming = data.brawls.filter(brawl=>brawl.guest===me.id&&brawl.status==='pending');
     const count = data.requests.length+incoming.length;
     launch.querySelector('b').hidden=!count;
@@ -198,15 +218,26 @@ const gummyFriends = (() => {
   }
 
   async function sync() {
-    if (!session || document.hidden) return;
+    if (!session || document.hidden || profileTask) return;
     if (!syncTask) syncTask=(async()=>{
       const data=await api('sync');
-      me=data.me;
+      setProfile(data.me);
       render(data);
       const invite=data.brawls.find(brawl=>brawl.status==='accepted');
-      if (invite && !connecting && !room && state==='menu') await join(invite);
+      if (invite && !connecting && !room && state==='menu' &&
+        !document.querySelector('#playerProfileDialog[open]')) await join(invite);
     })().finally(()=>{syncTask=null;});
     return syncTask;
+  }
+
+  async function updateProfile(changes) {
+    if (!profileTask) profileTask=(async()=>{
+      await syncTask?.catch(()=>{});
+      const profile=await api('update_profile',changes);
+      setProfile(profile);
+      return profile;
+    })().finally(()=>{profileTask=null;});
+    return profileTask;
   }
 
   async function join(invite) {
@@ -251,8 +282,11 @@ const gummyFriends = (() => {
   signup.addEventListener('submit',event=>{
     event.preventDefault();
     act({currentTarget:signup.querySelector('[type=submit]')},async()=>{
-      const account=await api('signup',{username:signup.elements.username.value});
+      let avatar;
+      try { avatar=localStorage.getItem(guestAvatarKey); } catch {}
+      const account=await api('signup',{username:signup.elements.username.value,avatar});
       saveSession(account.session);
+      setProfile(account.profile);
       showAccount();
       await sync();
     });
@@ -262,6 +296,7 @@ const gummyFriends = (() => {
     found.replaceChildren();
     act({currentTarget:search.querySelector('[type=submit]')},async()=>showSearch(await api('find',{username:search.elements.friend.value})));
   });
+  setProfile(cachedProfile());
   showAccount();
   if (browserOnline && navigator.onLine && !session && !location.hash.startsWith('#connect=')) {
     try { if (!localStorage.getItem(skipKey)) dialog.showModal(); } catch {}
@@ -271,6 +306,7 @@ const gummyFriends = (() => {
   document.addEventListener('visibilitychange',syncInBackground);
   setInterval(syncInBackground,5000);
   syncInBackground();
-  return {refresh:syncInBackground,hasAccount:()=>Boolean(session),claimTransfer,
+  return {refresh:sync,hasAccount:()=>Boolean(session),claimTransfer,
+    onlineAvailable:browserOnline,getProfile:()=>me,updateProfile,
     createTransfer:gameSave=>requestTransfer('create',{progress:gameSave})};
 })();

@@ -1,0 +1,161 @@
+.lobby-account {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  min-width: 0;
+}
+#playerProfile {
+  display: grid;
+  grid-template-columns: 38px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: min(166px,100%);
+  max-width: min(232px,100%);
+  text-align: left;
+  padding: 4px 9px 4px 5px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  color: var(--cream);
+  background: #33234a;
+  box-shadow: inset 0 1px #886596, 0 3px 6px #110d2390;
+}
+.profile-label { display: grid; gap: 1px; min-width: 0; }
+.profile-label small { color: #f5caa7; font: 800 10px/1.1 system-ui; }
+.profile-label strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 900 14px/1.2 system-ui;
+}
+.profile-arrow { color: var(--gold); font: 900 21px/1 system-ui; }
+.profile-face {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border: 2px solid #876895;
+  border-radius: 8px;
+  background: #231832;
+}
+.profile-face img {
+  display: block;
+  position: absolute;
+  width: var(--face-zoom, 315%);
+  max-width: none;
+  top: 50%;
+  left: 50%;
+  transform: translate(var(--face-x,-50%), var(--face-y,-22%));
+}
+.profile-face[data-hero-face="gummy"] { --face-y: -27%; --face-zoom: 265%; }
+.profile-face[data-hero-face="soldier"] { --face-y: -22%; --face-zoom: 345%; }
+.profile-face[data-hero-face="gamer"] { --face-y: -24%; --face-zoom: 340%; }
+.profile-face[data-hero-face="jack"] { --face-x: -47%; --face-y: -21%; }
+.profile-face[data-hero-face="commander"] { --face-x: -53%; --face-y: -21%; --face-zoom: 285%; }
+.profile-face[data-hero-face="agent"] { --face-y: -21%; --face-zoom: 325%; }
+.profile-face[data-hero-face="vampire"] { --face-y: -18%; --face-zoom: 380%; }
+.profile-face[data-hero-face="pizzeria"] { --face-y: -26%; --face-zoom: 245%; }
+.profile-face[data-hero-face="chuck"] { --face-y: -23%; --face-zoom: 275%; }
+.profile-face[data-hero-face="tank"] { --face-x: -47%; --face-y: -21%; }
+.profile-face[data-hero-face="cat"] { --face-x: -48%; --face-y: -24%; --face-zoom: 280%; }
+.profile-face[data-hero-face="banana"] { --face-x: -48%; --face-y: -24%; --face-zoom: 290%; }
+.profile-face[data-hero-face="teacher"] { --face-y: -20%; }
+.profile-face[data-hero-face="hank"] { --face-x: -46%; --face-y: -21%; }
+.profile-face[data-hero-face="principal"] { --face-x: -53%; --face-y: -18%; --face-zoom: 335%; }
+.profile-face[data-hero-face="army"] { --face-x: -46%; --face-y: -20%; --face-zoom: 350%; }
+.profile-face[data-hero-face="dude"] { --face-y: -19%; }
+.profile-face[data-hero-face="bob"] { --face-y: -20%; --face-zoom: 305%; }
+.profile-face[data-hero-face="bomber"] { --face-y: -18%; --face-zoom: 390%; }
+.profile-face[data-hero-face="zen"] { --face-y: -19%; --face-zoom: 390%; }
+#playerProfileDialog {
+  width: min(590px, calc(100% - 24px));
+  max-height: calc(100dvh - var(--top) - var(--bottom));
+  padding: 0;
+  border: 3px solid #a57ab3;
+  border-radius: 16px;
+  background: #2c1e41;
+  color: var(--cream);
+  box-shadow: 0 16px 55px #100a29ad;
+}
+#playerProfileDialog::backdrop { background: #100c23aa; }
+#playerProfileDialog[open] { display: flex; flex-direction: column; }
+#playerProfileDialog [hidden] { display: none; }
+#playerProfileDialog :is(header, footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#playerProfileDialog header {
+  padding: 10px 16px;
+  background: #442d60;
+  border-bottom: 2px solid var(--ink);
+}
+#playerProfileDialog h2 {
+  margin: 0;
+  color: var(--cream);
+  font: clamp(25px,4vmin,34px)/1 var(--display);
+  letter-spacing: .035em;
+}
+#playerProfileForm {
+  padding: 12px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+}
+#playerProfileAccount:not([hidden]) { display: grid; gap: 5px; }
+#playerProfileDialog :is(label,legend) { font: 800 14px system-ui; }
+#playerProfileUsername {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 2px solid #876895;
+  border-radius: 8px;
+  background: #1d142c;
+  color: var(--cream);
+  font: 800 16px system-ui;
+}
+.profile-pictures { margin: 0; padding: 0; min-width: 0; border: 0; }
+.profile-pictures legend { margin-bottom: 6px; padding: 0; }
+#playerProfileChoices {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0,1fr));
+  gap: 7px;
+  padding: 3px;
+}
+#playerProfileChoices label { position: relative; cursor: pointer; }
+#playerProfileChoices input { position: absolute; opacity: 0; }
+#playerProfileChoices input:checked + .profile-face {
+  border-color: #ffdb67;
+  box-shadow: 0 0 0 2px #ffdb67;
+}
+#playerProfileChoices input:focus-visible + .profile-face,
+#playerProfileDialog :is(button,#playerProfileUsername):focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+#playerProfileDialog button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #62448a;
+  color: white;
+  box-shadow: inset 0 2px #fff3, inset 0 -3px #0003;
+  font: 800 14px system-ui;
+}
+#playerProfileDialog button:disabled { opacity: .55; cursor: default; }
+#playerProfileDialog #playerProfileSave {
+  margin-left: auto;
+  flex: none;
+  background: #ffce44;
+  color: #291a36;
+}
+#playerProfileStatus { margin: 0; font: 700 13px/1.35 system-ui; }
+@media (max-width: 480px) {
+  .lobby-account .lobby-wallet { gap: 4px; }
+  .lobby-account .lobby-wallet span { min-width: 52px; padding-inline: 5px; font-size: 12px; }
+  #playerProfile { max-width: min(174px,100%); }
+}
+@media (min-width: 600px) and (max-height: 520px) {
+  #playerProfileChoices { grid-template-columns: repeat(10, minmax(0,1fr)); }
+}

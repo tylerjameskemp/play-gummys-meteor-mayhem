@@ -145,7 +145,7 @@
 .selected-hero > * { margin: 0; }
 .selected-hero .heroes-battle { margin-left: auto; }
 .heroes-grid .map {
-  --stripe: #6ee4cf;
+  --stripe: #ff7d86;
   border: 2px solid #765477;
   border-radius: 12px;
   background: var(--panel);
@@ -161,8 +161,9 @@
 .heroes-grid .map .rarity { margin-top: auto; padding-block-start: 8px; }
 .heroes-grid .map strong { font-size: clamp(15px, 2.25vmin, 23px); letter-spacing: .02em; }
 .heroes-grid .map small:not(.rarity) { color: #e9cfe2; }
-.heroes-grid .map.active { border-color: var(--gold); box-shadow: 0 6px 12px #0f0a225c; }
-.heroes-grid .map .rarity, .heroes-grid .map.locked small.rarity { color: var(--stripe); }
+.heroes-grid .map.active { border-color: var(--stripe); box-shadow: 0 6px 12px #0f0a225c; }
+.heroes-grid .map:not(:disabled):hover { border-color: var(--stripe); }
+.heroes-grid .map small.rarity, .heroes-grid .map.locked small.rarity { color: var(--stripe); }
 .detail-scroll { padding: clamp(14px, 2.3vw, 32px); }
 .detail-layout { max-width: 1080px; min-height: 100%; gap: clamp(20px, 4vw, 52px); }
 .detail-portrait-wrap {

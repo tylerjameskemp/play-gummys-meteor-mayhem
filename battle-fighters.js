@@ -91,8 +91,139 @@ const battleFighters = (() => {
     return art && art.image.complete && art.image.naturalWidth>0 ? art : null;
   }
 
+  // Coordinates are the iris centers within each 192 px source frame, by pose.
+  // The back-facing row has no visible eyes. Masks preserve the original shading and alpha.
+  const eyeFrames = {
+    gummy: [
+      [[115,63],[117,58],[118,62],[119,62]],
+      [[112,77,123,73],[114,71,125,66],[114,74,125,69],[115,79,126,73]]
+    ],
+    soldier: [
+      [[97,44],[104,44],[102,43],[104,43]],
+      [[94,44,107,43],[98,45,110,43],[97,46,109,45],[98,48,111,47]]
+    ],
+    gamer: [
+      [[115,45],[119,48],[118,47],[120,47]],
+      [[106,50,122,49],[114,50,128,51],[104,47,117,46],[106,53,121,52]]
+    ],
+    tank: [
+      [[106,26],[107,27],[111,28],[113,30]],
+      [[90,25,103,22],[88,25,101,24],[88,23,101,20],[87,26,101,22]]
+    ],
+    cat: [
+      [[124,62],[127,63],[127,63],[130,63]],
+      [[106,57,121,51],[102,58,120,53],[102,58,121,53],[103,59,121,54]]
+    ],
+    army: [
+      [[118,35],[112,37],[112,35],[108,38]],
+      [[103,36,115,37],[101,38,111,40],[99,37,110,40],[97,40,109,41]]
+    ],
+    dude: [
+      [[122,43],[121,42],[120,42],[122,42]],
+      [[98,41,113,39],[109,41,123,39],[107,39,122,39],[111,40,124,40]]
+    ],
+    bob: [
+      [[90,32],[94,33],[101,32],[101,31]],
+      [[90,30,102,32],[87,34,100,34],[94,36,108,34],[94,36,108,34]]
+    ],
+    banana: [
+      [[109,47],[110,46],[110,47],[110,47]],
+      [[97,47,113,46],[99,48,113,47],[97,49,112,50],[97,48,113,49]]
+    ],
+    teacher: [
+      [[103,30],[103,29],[102,28],[108,30]],
+      [[88,31,102,27],[86,32,101,27],[88,33,104,28],[89,34,105,29]]
+    ],
+    pizzeria: [
+      [[120,53,129,56],[122,56,130,58],[122,57,131,60],[122,56,131,59]],
+      [[100,45,115,50],[97,47,114,52],[98,50,114,56],[98,47,114,53]]
+    ],
+    hank: [
+      [[113,56],[113,57],[119,60],[116,58]],
+      [[104,49,116,47],[99,51,113,50],[98,57,112,54],[97,53,110,49]]
+    ],
+    chuck: [
+      [[117,35],[127,38],[135,47],[137,44]],
+      [[101,39,113,35],[102,39,114,36],[106,43,118,41],[102,40,116,37]]
+    ],
+    jack: [
+      [[94,23],[125,25],[144,29],[126,26]],
+      [[89,26,100,25],[90,25,102,26],[93,27,106,27],[90,29,103,27]]
+    ],
+    principal: [
+      [[107,32],[111,33],[112,36],[120,34]],
+      [[94,32,106,31],[93,33,105,32],[93,36,105,34],[95,32,106,31]]
+    ],
+    commander: [
+      [[82,30],[90,30],[97,34],[90,30]],
+      [[75,28,88,26],[81,30,93,28],[83,34,95,29],[87,31,99,31]]
+    ],
+    agent: [
+      [[105,38],[120,35],[122,34],[131,39]],
+      [[95,31,108,31],[97,35,109,34],[106,36,119,33],[111,36,123,31]]
+    ],
+    zen:[[[90,34,95,34]]],
+    vampire:[[[99,43]]],
+    bomber:[[[97,23]]],
+  };
+  const runningEyeFrames = {
+    zen: [
+      [[121,37],[113,38],[118,40]],
+      [[95,34,101,34],[94,34,102,34],[91,34,98,34]]
+    ],
+    vampire: [
+      [[122,36],[114,34],[118,36]],
+      [[89,31,100,31],[91,30,101,30],[89,31,100,31]]
+    ],
+    bomber: [
+      [[116,21],[106,26],[117,24]],
+      [[97,19,104,19],[95,19,102,19],[93,19,100,18]]
+    ],
+  };
+
+  const eyeSizes = {
+    gummy:[3.8,4.4], soldier:[4.1,3.6], gamer:[3.4,3.2], tank:[3.4,3.1],
+    cat:[5.4,3.6], army:[3.7,3.0], dude:[5.0,3.5], bob:[3.3,3.1],
+    banana:[4.3,4.6], teacher:[3.8,3.1], pizzeria:[8.5,9.0], hank:[3.7,3.2],
+    chuck:[4.7,5.2], jack:[3.5,2.8], principal:[3.5,2.9], commander:[3.9,4.0],
+    agent:[4.0,3.2], zen:[3.0,2.5], vampire:[4.7,3.8], bomber:[3.4,2.9]
+  };
+
+  function zombieEyeMask(pixels,kind,running) {
+    const frames = running ? runningEyeFrames[kind] : eyeFrames[kind];
+    const {data,width} = pixels;
+    const [radiusX,radiusY] = eyeSizes[kind];
+    const mask = [];
+    for (const [row,poses] of frames.entries()) {
+      for (const [column,eyes] of poses.entries()) {
+        for (let eye=0;eye<eyes.length;eye+=2) {
+          const cx = column*192+eyes[eye], cy = row*192+eyes[eye+1];
+          for (let y=Math.ceil(cy-radiusY);y<=cy+radiusY;y++) {
+            for (let x=Math.ceil(cx-radiusX);x<=cx+radiusX;x++) {
+              const distance = ((x-cx)/radiusX)**2+((y-cy)/radiusY)**2;
+              const point = (y*width+x)*4;
+              if (distance>=1 || data[point+3]<248) continue;
+              const red=data[point], green=data[point+1], blue=data[point+2];
+              const light=.21*red+.72*green+.07*blue;
+              // Keep pixels from the eye's original pigment. Bright warm areas
+              // around it are skin, while the robot has cyan display pixels.
+              const screen=green>red+8 && blue>red+8;
+              const amber=kind==='vampire' && green>blue+24;
+              const skin=light>65 && red>green+24 && red>blue+22;
+              if (kind==='pizzeria' && !screen) continue;
+              const weight = kind==='pizzeria' ? 1 : skin && !amber ?
+                Math.max(0,1-distance*3)*.72 : Math.min(1,(1-distance)*4);
+              if (weight>0) mask.push({point,light,weight});
+            }
+          }
+        }
+      }
+    }
+    return mask;
+  }
+
   const zombieSheets = new WeakMap();
-  function zombieSheet(source) {
+  function zombieSheet(source,kind,running) {
     if (zombieSheets.has(source)) return zombieSheets.get(source);
     const sheet = document.createElement('canvas');
     sheet.width = source.width;
@@ -101,6 +232,7 @@ const battleFighters = (() => {
     ink.drawImage(source,0,0);
     const pixels = ink.getImageData(0,0,sheet.width,sheet.height);
     const data = pixels.data;
+    const eyes = zombieEyeMask(pixels,kind,running);
     for (let i=0;i<data.length;i+=4) {
       if (!data[i+3]) continue;
       const brightness = .21*data[i]+.72*data[i+1]+.07*data[i+2];
@@ -108,38 +240,16 @@ const battleFighters = (() => {
       data[i+1] = 30+brightness*.94;
       data[i+2] = 9+brightness*.44;
     }
+    for (const {point,light,weight} of eyes) {
+      const gold = [Math.max(58,Math.min(255,light*1.44+21)),
+        Math.max(40,Math.min(246,light*1.20+12)),light*.25];
+      for (let channel=0;channel<3;channel++) {
+        data[point+channel] += (gold[channel]-data[point+channel])*weight;
+      }
+    }
     ink.putImageData(pixels,0,0);
     zombieSheets.set(source,sheet);
     return sheet;
-  }
-
-  // Eye anchors for each original fighter, in normalized side and front frame coordinates.
-  const zombieEyes = {
-    gummy:[.623,.326,.564,.366], soldier:[.593,.251,.526,.273],
-    tank:[.610,.268,.535,.300], gamer:[.621,.282,.557,.324],
-    cat:[.614,.205,.559,.253], army:[.594,.249,.545,.274],
-    dude:[.623,.252,.522,.290], bob:[.599,.219,.525,.251],
-    banana:[.593,.253,.545,.284], teacher:[.604,.240,.536,.266],
-    agent:[.603,.222,.542,.277], commander:[.592,.226,.529,.275],
-    principal:[.604,.246,.516,.290], jack:[.619,.255,.548,.278],
-    chuck:[.631,.262,.542,.278], hank:[.609,.258,.539,.294],
-    pizzeria:[.607,.273,.532,.305], zen:[.575,.207,.51,.240],
-    vampire:[.559,.230,.52,.225], bomber:[.544,.202,.51,.224]
-  };
-
-  function glowZombieEyes(kind, row, size, top, directional) {
-    if (row===2) return;
-    const eyes = zombieEyes[kind];
-    const front = directional && row===1;
-    const x = eyes[front?2:0]*size-size/2;
-    const y = top+eyes[front?3:1]*size;
-    ctx.save();
-    ctx.filter = 'none';
-    ctx.shadowColor = '#ebff6c';
-    ctx.shadowBlur = 3;
-    circle(x+(front?2.6:0),y,1.45,'#fffb7a');
-    if (front) circle(x-2.6,y,1.45,'#fffb7a');
-    ctx.restore();
   }
 
   const fighterScale = .57;
@@ -213,8 +323,8 @@ const battleFighters = (() => {
     const flightLift = bat ? 17+2*Math.sin(time*25) : 0;
     const top = -size+(zen ? 6 : 8)*fighterScale+(turning&&pose===4?8:0)-flightLift;
     if (teamBattle.active && !actor.zombie) teamBattle.drawOutline(image,sx,sy,192,192,size,top,sideOf(actor));
-    ctx.drawImage(actor.zombie?zombieSheet(image):image,sx,sy,192,192,-size/2,top,size,size);
-    if (actor.zombie) glowZombieEyes(kind,row,size,top,running||atlasPose===undefined);
+    const sprite = actor.zombie ? zombieSheet(image,kind,running) : image;
+    ctx.drawImage(sprite,sx,sy,192,192,-size/2,top,size,size);
     ctx.restore();
     if ((kind==='tank' && actor.shieldUntil>time) || actor===controlled || (isPlayer && enemyControl>0)) {
       ctx.save();

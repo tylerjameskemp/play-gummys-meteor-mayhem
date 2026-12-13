@@ -9,6 +9,7 @@ const arenaOverview = (() => {
   const message = $('#arenaMessage');
   const focus = {x:0,y:0};
   const pingDuration = 6000;
+  const soloRecipients = 2;
   let watching=false, choosingPing=false, gesture, marked, nextPing=0, serial=0, route;
 
   function reset() {
@@ -17,7 +18,7 @@ const arenaOverview = (() => {
     nextPing=0;
     $('#app').classList.remove('spectating','choosing-ping');
     spectator.hidden=true;
-    pingButton.hidden=false;
+    pingButton.hidden=true;
     pingButton.setAttribute('aria-pressed','false');
     message.textContent='';
   }
@@ -38,7 +39,7 @@ const arenaOverview = (() => {
     $('#app').classList.add('spectating');
     spectator.hidden=false;
     $('#spectatorResult').hidden=teamBattle.active;
-    pingButton.hidden=true;
+    pingButton.hidden=false;
     $('#spectatorMessage').textContent='Spectating';
   }
 
@@ -47,19 +48,25 @@ const arenaOverview = (() => {
   }
 
   function setPingChoice(on) {
-    choosingPing=on;
-    pingButton.setAttribute('aria-pressed',String(on));
-    $('#app').classList.toggle('choosing-ping',on);
-    if (on) {
-      mouse.down=false;
-      resetTouchPads();
-      message.textContent='Tap a fighter or tap yourself.';
-    } else showPingMessage();
+    choosingPing=on && watching && player.hp<=0 && state==='playing';
+    pingButton.setAttribute('aria-pressed',String(choosingPing));
+    $('#app').classList.toggle('choosing-ping',choosingPing);
+    if (choosingPing) message.textContent='Tap an enemy in the arena or on the minimap.';
+    else showPingMessage();
   }
 
   function showPingMessage() {
-    const pinged=marked && (marked.actor===player || (friendMatch.guest && marked.targetId===player.brawlId));
-    message.textContent=pinged?'You’re pinged! AI fighters are coming for you.':marked?'AI fighters are moving to the ping.':'';
+    if (!markVisibleTo(player)) {
+      message.textContent='';
+      return;
+    }
+    if (marked.fromSpectator || marked.viewer===player) {
+      message.textContent=marked.recipientCount===0?'Fighter marked for you.':
+        marked.team?'Ping sent to your surviving teammates.':
+        marked.recipientCount===1?'Ping sent to one nearby fighter.':'Ping sent to two nearby fighters.';
+    } else {
+      message.textContent='Your teammate marked an enemy.';
+    }
   }
 
   function clearExpired(now) {
@@ -84,29 +91,42 @@ const arenaOverview = (() => {
     focus.y=clamp(focus.y+y*speed,0,map.height);
   }
 
-  function showMark(actor) {
-    marked={actor,targetId:actor.brawlId,x:actor.x,y:actor.y,until:performance.now()+pingDuration,id:++serial};
-    if(!choosingPing)showPingMessage();
+  function pingable(actor,viewer) {
+    return actor && actor!==viewer && actor.hp>0 && !(actor.spawnUntil>time) &&
+      (!teamBattle.active || actor.side!==viewer.side);
+  }
+
+  function markVisibleTo(viewer) {
+    return marked && (!marked.actor || marked.viewer===viewer || marked.recipients.has(viewer));
+  }
+
+  function showMark(actor,viewer,now) {
+    const team = teamBattle.active;
+    const available = [player,...enemies].filter(fighter =>
+      fighter!==actor && fighter!==viewer && fighter.hp>0 &&
+      (!team || fighter.side===viewer.side));
+    const recipients = team ? available :
+      available.sort((a,b)=>dist(a,actor)-dist(b,actor)).slice(0,soloRecipients);
+    marked={actor,viewer,recipients:new Set(recipients),recipientCount:recipients.length,team,
+      x:actor.x,y:actor.y,until:now+pingDuration,id:++serial};
+    if (!choosingPing) showPingMessage();
   }
 
   function pingFighter(actor,viewer=player) {
-    if (state!=='playing'||!actor||actor.hp<=0||actor.spawnUntil>time) return false;
-    if (viewer.hp>0 && sideOf(actor)!==sideOf(viewer) && grassAt(actor)>=0) return false;
+    if (state!=='playing'||!viewer||viewer.hp>0||(viewer===player&&!watching)||!pingable(actor,viewer)) return false;
     const now=performance.now();
     if (now<nextPing) return false;
     if (friendMatch.guest) {
       if (!friendMatch.sendPing(actor.brawlId)) return false;
-      nextPing=now+350;
-      return true;
-    }
+    } else showMark(actor,viewer,now);
     nextPing=now+350;
-    showMark(actor);
     return true;
   }
 
-  function sharedMark() {
-    if (!marked) return null;
-    return {id:marked.id,targetId:marked.targetId,x:marked.x,y:marked.y,remaining:Math.max(0,marked.until-performance.now())};
+  function sharedMark(viewer=player) {
+    if (!marked?.actor || !markVisibleTo(viewer) || !pingable(marked.actor,marked.viewer)) return null;
+    return {id:marked.id,x:marked.actor.x,y:marked.actor.y,remaining:Math.max(0,marked.until-performance.now()),
+      fromSpectator:marked.viewer===viewer,team:marked.team,recipientCount:marked.recipientCount};
   }
 
   function receiveMark(mark) {
@@ -119,13 +139,14 @@ const arenaOverview = (() => {
       marked.y=mark.y;
       return;
     }
-    marked={x:mark.x,y:mark.y,id:mark.id,targetId:mark.targetId,until:performance.now()+Math.min(mark.remaining,pingDuration)};
+    marked={x:mark.x,y:mark.y,id:mark.id,fromSpectator:mark.fromSpectator===true,team:mark.team===true,
+      recipientCount:mark.recipientCount,until:performance.now()+Math.min(mark.remaining,pingDuration)};
     if(!choosingPing)showPingMessage();
   }
 
   function pingTarget(actor) {
-    const target=marked?.actor;
-    return target && target!==actor && target.hp>0 && !(target.spawnUntil>time) ? target : null;
+    if (!marked?.recipients?.has(actor) || actor.hp<=0 || !pingable(marked.actor,marked.viewer)) return null;
+    return marked.actor;
   }
 
   function routeGrid() {
@@ -201,10 +222,10 @@ const arenaOverview = (() => {
     };
   }
 
-  function targetNear(point,radius,onMap=false,enemiesOnly=false) {
+  function targetNear(point,radius,onMap=false) {
     let target=null, nearest=radius;
-    for (const actor of [player,...enemies]) {
-      if (!visibleOnMap(actor)||actor.spawnUntil>time||(enemiesOnly&&sideOf(actor)===0)) continue;
+    for (const actor of enemies) {
+      if (!pingable(actor,player)) continue;
       const distance=Math.hypot(point.x-actor.x,point.y-actor.y+(onMap?0:22));
       if (distance>=nearest) continue;
       nearest=distance;
@@ -241,11 +262,10 @@ const arenaOverview = (() => {
     if (!tap) return;
     const target=targetNear(toWorld(event),36);
     if (!target) {
-      if (choosingPing) message.textContent='Tap directly on a fighter.';
+      if (choosingPing) message.textContent='Tap directly on an enemy.';
       return;
     }
-    if (choosingPing) setPingChoice(false);
-    pingFighter(target);
+    if (pingFighter(target) && choosingPing) setPingChoice(false);
   }
 
   function minimapFrame() {
@@ -254,17 +274,18 @@ const arenaOverview = (() => {
   }
 
   minimap.addEventListener('pointerdown',event=>{
-    if (state!=='playing'||event.button!==0) return;
+    if (state!=='playing'||!watching||player.hp>0||event.button!==0) return;
     const bounds=minimap.getBoundingClientRect();
     const {zoom,left,top}=minimapFrame();
     const world={x:clamp(((event.clientX-bounds.left)*minimap.width/bounds.width-left)/zoom,0,map.width),
       y:clamp(((event.clientY-bounds.top)*minimap.height/bounds.height-top)/zoom,0,map.height)};
-    if (watching) {
+    if (choosingPing) {
+      const target=targetNear(world,7/zoom,true);
+      if (!target) message.textContent='Tap an enemy dot on the minimap.';
+      else if (pingFighter(target)) setPingChoice(false);
+    } else {
       focus.x=world.x;
       focus.y=world.y;
-    } else if (choosingPing || teamBattle.active) {
-      const target=targetNear(world,7/zoom,true,!choosingPing);
-      if (target && pingFighter(target) && choosingPing) setPingChoice(false);
     }
   });
   pingButton.addEventListener('click',()=>setPingChoice(!choosingPing));
@@ -310,7 +331,7 @@ const arenaOverview = (() => {
       mapInk.fill();
       mapInk.stroke();
     }
-    if (marked) {
+    if (markVisibleTo(player)) {
       mapInk.lineWidth=2.4/zoom;
       mapInk.strokeStyle='#fff4a0';
       mapInk.beginPath();
@@ -320,7 +341,7 @@ const arenaOverview = (() => {
   }
 
   function drawMark() {
-    if (!marked || state!=='playing') return;
+    if (!markVisibleTo(player) || state!=='playing') return;
     const {x,y}=marked;
     ctx.save();
     ctx.strokeStyle='#4c2349';

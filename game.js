@@ -38,7 +38,53 @@ gummy:{summary:'A candy soldier with a rapid-fire paintball launcher.',damage:'2
 let bobNext="brush";let catTaps=0,catTapTimer=0,musicClock=0,musicNote=0,allies=[],airstrikes=[],allyTimer=0,candyRemains=[],audioCtx=null,tankMode=true,tankGhost=null,tankGhostFire=0,tankTaps=0,tankTapTimer=0;let hero='gummy',mech=0,rocketsReady=false,controlled=null,controlTime=0,lastControlTap=0,enemyControl=0;let heroBeforeTrial=null;let selected=0,state='menu',player,enemies=[],bullets=[],grenades=[],puddles=[],particles=[],camera={x:0,y:0,scale:1},keys={},mouse={x:0,y:0,down:false,hasAim:false},moveTouch={x:0,y:0},aimTouch={x:0,y:0,angle:null},last=0,time=0,shake=0,fireTimer=0,cooldown=0;
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);let map=maps[0];
 function show(id,on){$(id).classList.toggle('hidden',!on)}
-function selectMap(i){selected=i;map=maps[i];show('#backyardOption',i===0);show('#fairOption',i===1);show('#tryBasementCat',i===4&&!progress.unlocked.includes('cat'));show('#tryVolcanoBob',i===7);$('#lobbyMap').textContent=map.name.toUpperCase();$('#maps').innerHTML=maps.map((m,j)=>`<button class="map ${i===j?'active':''}" data-index="${j}" data-icon="${m.icon}"><strong>${m.name}</strong><small>${m.sub}</small></button>`).join('');document.querySelectorAll('#maps .map').forEach(b=>b.onclick=()=>selectMap(+b.dataset.index))}
+const arenaPreviews = [
+  'backyard-art/yard.jpg',
+  'fairgrounds-art/fair.jpg',
+  'neighborhood-art/block-party.jpg',
+  'arcade-art/arcade-floor.jpg',
+  'basement-art/fort.jpg',
+  'golf-art/overhead.jpg',
+  'meteor-art/overhead.jpg',
+  'volcano-art/overhead.jpg'
+];
+const lobbyModePicker = $('#battleMode');
+const arenaButtons = maps.map((arena,index)=>{
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'map';
+  button.dataset.index = index;
+  const picture = document.createElement('img');
+  picture.src = arenaPreviews[index];
+  picture.alt = '';
+  picture.loading = 'lazy';
+  const title = document.createElement('strong');
+  title.textContent = arena.name;
+  button.append(picture,title);
+  button.onclick = ()=>selectMap(index);
+  $('#maps').appendChild(button);
+  return button;
+});
+function refreshLobbyMode() {
+  $('#lobbyMode').textContent = lobbyModePicker.selectedOptions[0].textContent;
+}
+lobbyModePicker.addEventListener('change',refreshLobbyMode);
+
+function selectMap(i) {
+  selected = i;
+  map = maps[i];
+  show('#backyardOption',i===0);
+  show('#fairOption',i===1);
+  show('#tryBasementCat',i===4&&!progress.unlocked.includes('cat'));
+  show('#tryVolcanoBob',i===7);
+  $('#lobbyMap').textContent = map.name;
+  $('#lobbyArenaArt').src = arenaPreviews[i];
+  refreshLobbyMode();
+  for (const [index,button] of arenaButtons.entries()) {
+    button.classList.toggle('active',index===i);
+    button.setAttribute('aria-pressed',String(index===i));
+  }
+}
 const lunchboxes = {
   common: {name: 'Common', price: 12, heroPercent: 25},
   rare: {name: 'Rare', price: 24, heroPercent: 35},
@@ -173,7 +219,10 @@ function refreshShop(message){$('#lobbyTrophies').textContent='🏆 '+progress.t
 const shopPortrait=$('#shopHeroPortrait'), portraitUrl=rosterPortraitUrl(hero);
 if(shopPortrait.src!==portraitUrl)shopPortrait.src=portraitUrl;
 $('#shopHeroArt').classList.toggle('gamer-gear',hero==='gamer');
-$('#lobbyHero').textContent='FIGHTER · '+heroName;
+const lobbyPortrait = $('#lobbyPortrait');
+if (lobbyPortrait.src!==portraitUrl) lobbyPortrait.src = portraitUrl;
+$('#lobbyHero').textContent = chosen?.textContent || heroName;
+$('#lobbyHeroLevel').textContent = 'Level '+(progress.levels[hero]||1);
 $('#shopHero').textContent=heroName+' · LVL '+(progress.levels[hero]||1);
 $('#selectedHeroName').textContent=heroName;$('#selectedHeroRarity').textContent=HERO_RARITY[hero].toUpperCase()+' · LEVEL '+(progress.levels[hero]||1);$('#setupHero').textContent=heroName;$('#heroesCount').textContent=progress.unlocked.filter(h=>HERO_TYPES.includes(h)).length+' / '+HERO_TYPES.length+' UNLOCKED';$('#heroesTrophies').textContent='🏆 '+progress.trophies;$('#shopFreeBoxes').textContent=progress.freeBoxes;if(message)$('#shopMessage').textContent=message;$('#walletTrophies').textContent=progress.trophies;
 $('#walletCoins').textContent=progress.coins;
@@ -1029,7 +1078,9 @@ $('#grenade').addEventListener('pointerdown',e=>{
   }
   grenade();
 });
-function togglePause(){if(state==='playing'){candyCommander.stopVoice();prizePile.cancel();resetTouchPads();state='paused';show('#paused',true);show('#hud',false)}else if(state==='paused'){state='playing';show('#paused',false);show('#hud',true)}}$('#pause').onclick=togglePause;$('#resume').onclick=togglePause;function menu(reason){arenaOverview.reset();const online=friendMatch.active;friendMatch.leave(typeof reason==='string'?reason:undefined);if(heroBeforeTrial!==null){hero=heroBeforeTrial;heroBeforeTrial=null;refreshShop()}state='menu';show('#lobby',online);show('#hud',false);show('#paused',false);show('#result',false);show('#menu',!online)}function openSetup(section){state='menu';show('#lobby',false);show('#menu',true);refreshShop();if(section){let target=$(section);if(target&&target.scrollIntoView)target.scrollIntoView({block:'center'})}}function openHeroes(fromSetup){show('#lobby',false);show('#menu',false);show('#shopScreen',false);show('#heroesScreen',true);refreshShop();$('#heroesScreen').dataset.fromSetup=fromSetup?'yes':'no'}$('#lobbyHeroes').onclick=()=>openHeroes(false);$('#setupChangeHero').onclick=()=>openHeroes(true);$('#heroesBack').onclick=()=>{show('#heroesScreen',false);if($('#heroesScreen').dataset.fromSetup==='yes')openSetup();else{show('#lobby',true);refreshShop();$('#lobbyHeroes').focus()}};$('#heroBattle').onclick=()=>{show('#heroesScreen',false);openSetup('#maps')};$('#heroesShop').onclick=()=>{show('#heroesScreen',false);$('#lobbyShop').onclick()};$('#lobbyShop').onclick=()=>{show('#lobby',false);show('#menu',false);show('#shopScreen',true);refreshShop()};$('#shopBack').onclick=()=>{show('#shopScreen',false);show('#lobby',true);refreshShop();$('#lobbyShop').focus()};$('#lobbyPlay').onclick=()=>openSetup('#maps');$('#lobbyBack').onclick=()=>{show('#menu',false);show('#lobby',true);refreshShop()};$('#quit').onclick=menu;$('#back').onclick=menu;function startHeroTrial(mapIndex, trialHero) {
+function togglePause(){if(state==='playing'){candyCommander.stopVoice();prizePile.cancel();resetTouchPads();state='paused';show('#paused',true);show('#hud',false)}else if(state==='paused'){state='playing';show('#paused',false);show('#hud',true)}}$('#pause').onclick=togglePause;$('#resume').onclick=togglePause;function menu(reason){arenaOverview.reset();const online=friendMatch.active;friendMatch.leave(typeof reason==='string'?reason:undefined);if(heroBeforeTrial!==null){hero=heroBeforeTrial;heroBeforeTrial=null;refreshShop()}state='menu';show('#lobby',online);show('#hud',false);show('#paused',false);show('#result',false);show('#menu',!online)}function openSetup(section){state='menu';show('#lobby',false);show('#menu',true);refreshShop();if(section){let target=$(section);if(target&&target.scrollIntoView)target.scrollIntoView({block:'center'})}}function openHeroes(fromSetup){show('#lobby',false);show('#menu',false);show('#shopScreen',false);show('#heroesScreen',true);refreshShop();$('#heroesScreen').dataset.fromSetup=fromSetup?'yes':'no'}$('#lobbyHeroes').onclick=()=>openHeroes(false);$('#setupChangeHero').onclick=()=>openHeroes(true);$('#heroesBack').onclick=()=>{show('#heroesScreen',false);if($('#heroesScreen').dataset.fromSetup==='yes')openSetup();else{show('#lobby',true);refreshShop();$('#lobbyHeroes').focus()}};$('#heroBattle').onclick=()=>{show('#heroesScreen',false);openSetup('#maps')};$('#heroesShop').onclick=()=>{show('#heroesScreen',false);$('#lobbyShop').onclick()};$('#lobbyShop').onclick=()=>{show('#lobby',false);show('#menu',false);show('#shopScreen',true);refreshShop()};$('#shopBack').onclick=()=>{show('#shopScreen',false);show('#lobby',true);refreshShop();$('#lobbyShop').focus()};$('#lobbyArena').onclick=()=>openSetup('#battleMode');
+$('#lobbyFighter').onclick=()=>{openHeroes(false);showHeroDetail(hero);};
+$('#lobbyPlay').onclick=()=>openSetup();$('#lobbyBack').onclick=()=>{show('#menu',false);show('#lobby',true);refreshShop()};$('#quit').onclick=menu;$('#back').onclick=menu;function startHeroTrial(mapIndex, trialHero) {
   if(state!=='menu' || selected!==mapIndex)return;
   heroBeforeTrial=hero;
   hero=trialHero;

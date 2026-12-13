@@ -3,9 +3,9 @@
 const meteorGas = (() => {
   const damage = 50;
   const interval = 2;
-  const arrivalDelay = 5;
+  const arrivalDelay = 2;
   const arrivalNotice = 3;
-  const closingTime = 240;
+  const closingTime = 220;
   const finalRadius = 115;
   const zombieSide = -1;
   const zombieSpeed = 122;

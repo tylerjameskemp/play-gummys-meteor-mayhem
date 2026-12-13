@@ -93,7 +93,7 @@ const meteorGas = (() => {
     let target;
     let gap = Infinity;
     for (const fighter of fighters) {
-      if (fighter.hp<=0 || fighter.spawnUntil>time) continue;
+      if (fighter.hp<=0 || fighter.spawnUntil>time || grassAt(fighter)>=0) continue;
       const distance = dist(zombie,fighter);
       if (distance<gap) {
         target = fighter;

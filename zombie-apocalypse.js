@@ -3,21 +3,27 @@
 const zombieApocalypse = (() => {
   const mapIndex = 8;
   const arena = {
-    name:'Ruined City', sub:'DEFEND THE LAST BLOCK', icon:'☣', width:1500, height:1040,
-    ground:'#3f4650', grass:[], walls:[
-      [195,194,205,130],[561,177,115,135],[850,200,130,92],[1136,175,176,205],
-      [227,552,149,104],[492,596,113,186],[919,608,126,121],[1130,700,151,132]
+    name:'Ruined City', sub:'DEFEND THE LAST BLOCK', icon:'☣', width:1840, height:1430,
+    viewFraction:390000/(1840*1430), ground:'#3f4650',
+    grass:[
+      [421,272,42,142],[678,568,126,59],[814,408,70,126],[1031,567,148,59],
+      [1363,469,57,124],[113,581,122,48],[297,795,100,52],[477,812,132,47],
+      [817,841,62,95],[993,899,42,127],[1115,803,136,48],[1367,1085,59,95],
+      [1488,1207,134,63],[602,1216,150,84],[850,1147,132,63]
+    ], walls:[
+      [80,242,320,320],[483,226,320,320],[1036,238,312,312],[1435,264,325,325],
+      [86,860,318,318],[478,873,325,325],[1042,858,314,314],[1435,871,325,325]
     ]
   };
   const district = {
-    ...arena,name:'Boss District',width:1180,height:850,
+    ...arena,name:'Boss District',width:1180,height:850,viewFraction:.25,grass:[],
     walls:[[150,221,135,105],[881,220,145,117],[174,530,142,114],[855,533,145,122]]
   };
   const waves = [5,8,12,16,20,24];
   const finalRound = waves.length+1;
-  const gates = [[70,90],[750,65],[1420,92],[69,520],[1428,518],[76,938],[750,974],[1422,938]];
+  const gates = [[70,100],[920,95],[1760,108],[69,715],[1765,715],[77,1304],[920,1340],[1757,1308]];
   const districtGates = [[115,105],[590,67],[1075,108],[71,433],[1106,433],[127,747],[590,790],[1050,747]];
-  const survivorSpawns = [[680,491],[750,548],[820,490]];
+  const survivorSpawns = [[934,670],[920,740],[1016,704]];
   const districtSpawns = [[510,633],[590,676],[670,633]];
   const bossHealth = 500;
   const startingLives = 3;
@@ -27,6 +33,10 @@ const zombieApocalypse = (() => {
   const bossName = 'The Zombie Merge';
   const bossAtlas = new Image();
   bossAtlas.src = 'fighter-art/zombie-merge.png';
+  const buildings = new Image();
+  buildings.src = 'neighborhood-art/ruined-buildings.png';
+  const buildingCrops = [[25,194,579,358],[693,91,497,462],[28,776,553,418],[689,652,504,558]];
+  const buildingOrder = [0,1,2,3,2,3,1,0];
   const bossFrame = 384;
   const bossSize = 176;
   const hud = document.querySelector('#zombieHud');
@@ -36,7 +46,7 @@ const zombieApocalypse = (() => {
   const bossBar = document.querySelector('#zombieBossBar');
   const bossValue = document.querySelector('#zombieBossHealth');
   const ground = document.createElement('canvas');
-  let paintedZone;
+  let paintedZone, paintedBuildings = false;
   let wave = 0, pending = 0, nextWaveAt = 0, nextSpawn = 0, serial = 0, gateOffset = 0, guardCount = 0;
   let outcome = null, boss = null, guestWindow = -1;
 
@@ -250,12 +260,30 @@ const zombieApocalypse = (() => {
     if (typeof frame.outcome==='boolean' && state==='playing') conclude(frame.outcome);
   }
 
+  function drawBuilding(ink,[x,y,w,h],index) {
+    ink.fillStyle = '#121d31ba';
+    ink.beginPath();
+    ink.roundRect(x+6,y+12,w+12,h+14,14);
+    ink.fill();
+    const foundation = ink.createLinearGradient(x,y,x,y+h);
+    foundation.addColorStop(0,'#273247');
+    foundation.addColorStop(1,'#344055');
+    ink.fillStyle = foundation;
+    ink.beginPath();
+    ink.roundRect(x,y,w,h,6);
+    ink.fill();
+    ink.drawImage(buildings,...buildingCrops[buildingOrder[index]],x-3,y-36,w+6,h+40);
+  }
+
   function drawFloor(zone=map,previewWindow) {
     const entries=zone===district ? districtGates : gates;
-    if (paintedZone!==zone) {
+    const useBuildings = zone===arena && buildings.complete && buildings.naturalWidth>0;
+    if (paintedZone!==zone || paintedBuildings!==useBuildings) {
       paintedZone=zone;
+      paintedBuildings=useBuildings;
       ground.width=zone.width; ground.height=zone.height;
       const ink=ground.getContext('2d');
+      ink.imageSmoothingQuality='high';
       const horizontal=zone.height/2-82, vertical=zone.width/2-69;
       ink.fillStyle='#29364e'; ink.fillRect(0,0,zone.width,zone.height);
       ink.fillStyle='#445471'; ink.fillRect(0,horizontal,zone.width,167);
@@ -275,7 +303,9 @@ const zombieApocalypse = (() => {
         ink.moveTo(x-38,y+8); ink.lineTo(x-16,y+4); ink.lineTo(x-7,y-14); ink.lineTo(x+27,y-24); ink.stroke();
       }
       for (const [index,[x,y]] of entries.entries()) drawStorefront(ink,x,y,index);
-      for (const [x,y,w,h] of zone.walls) {
+      for (const [index,wall] of zone.walls.entries()) {
+        if (useBuildings) { drawBuilding(ink,wall,index); continue; }
+        const [x,y,w,h]=wall;
         ink.fillStyle='#181923aa'; ink.fillRect(x+7,y+10,w+10,h+10);
         ink.fillStyle='#282735'; ink.fillRect(x,y,w,h);
         ink.fillStyle='#49414e'; ink.fillRect(x+13,y+14,w-26,h-20);
@@ -317,7 +347,14 @@ const zombieApocalypse = (() => {
       ink.fillStyle=shade; ink.fillRect(0,0,zone.width,zone.height);
     }
     ctx.drawImage(ground,0,0);
-    const lamps=zone===district ? [[400,304],[781,524],[494,727]] : [[463,410],[824,168],[1091,598],[401,815]];
+    if (zone.grass.length) {
+      const actors=state==='playing' && player ? [player,...enemies,...allies] : [];
+      ctx.save();
+      ctx.filter='brightness(.75) saturate(.82)';
+      for (const patch of zone.grass) backyard.drawRough(patch,actors);
+      ctx.restore();
+    }
+    const lamps=zone===district ? [[400,304],[781,524],[494,727]] : [[606,598],[985,327],[1318,758],[826,828]];
     lamps.forEach(([x,y],index)=>{
       ctx.save();
       const glint=Math.sin(time*2.3+index*18)*Math.sin(time*8.7+index*11);

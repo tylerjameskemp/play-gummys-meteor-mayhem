@@ -25,6 +25,10 @@ const zombieApocalypse = (() => {
   const bossDamage = 35;
   const bossCadence = 2;
   const bossName = 'The Zombie Merge';
+  const bossAtlas = new Image();
+  bossAtlas.src = 'fighter-art/zombie-merge.png';
+  const bossFrame = 384;
+  const bossSize = 176;
   const hud = document.querySelector('#zombieHud');
   const waveText = document.querySelector('#zombieWave');
   const waveDetail = document.querySelector('#zombieWaveDetail');
@@ -33,7 +37,7 @@ const zombieApocalypse = (() => {
   const bossValue = document.querySelector('#zombieBossHealth');
   const ground = document.createElement('canvas');
   let wave = 0, pending = 0, nextWaveAt = 0, nextSpawn = 0, serial = 0, gateOffset = 0, guardCount = 0;
-  let outcome = null, boss = null;
+  let outcome = null, boss = null, guestWindow = -1;
 
   function active() { return selected===mapIndex; }
 
@@ -45,6 +49,7 @@ const zombieApocalypse = (() => {
     wave = pending = serial = 0;
     guardCount = 4;
     nextWaveAt = time+2;
+    guestWindow=-1;
     gateOffset = Math.floor(rand(0,gates.length));
     outcome = boss = null;
     document.querySelector('.remaining').classList.add('hidden');
@@ -65,7 +70,7 @@ const zombieApocalypse = (() => {
     const isFinal=wave===finalRound;
     const kind = isFinal ? 'gummy' : HERO_TYPES[serial%HERO_TYPES.length];
     const entries=isFinal ? districtGates : gates;
-    const [x,y] = isBoss ? [590,270] : entries[(gateOffset+serial*3)%entries.length];
+    const [x,y] = isBoss ? [590,270] : entries[gateIndex(entries)];
     const max = isBoss ? bossHealth : 24+wave*6;
     const zombie = {x,y,hp:max,max,kind,r:isBoss?44:19,side:-1,zombie:true,
       angle:Math.PI/2,hit:0,brawlId:100+(++serial),riseUntil:time+.45,nextHit:time+.45,attackIndex:0};
@@ -73,11 +78,20 @@ const zombieApocalypse = (() => {
     meteorGas.zombies.push(zombie);
   }
 
+  function gateIndex(entries) {
+    return (gateOffset+serial*3)%entries.length;
+  }
+
+  function illuminatedWindow() {
+    if (!pending || nextSpawn-time>.52 || meteorGas.zombies.length>=13) return -1;
+    return gateIndex(wave===finalRound ? districtGates : gates);
+  }
+
   function summonGuards() {
     boss.shielded=true;
     boss.openUntil=0;
     pending=guardCount;
-    nextSpawn=time;
+    nextSpawn=time+.58;
   }
 
   function enterBossDistrict() {
@@ -173,7 +187,7 @@ const zombieApocalypse = (() => {
     if (pending>0 && time>=nextSpawn && meteorGas.zombies.length<13) {
       pending--;
       spawn();
-      nextSpawn=time+(boss ? .22 : Math.max(.48,1.25-wave*.095));
+      nextSpawn=time+(boss ? .58 : Math.max(.48,1.25-wave*.095));
     }
     const fighters=[...survivors,...allies];
     if (boss) stepBoss(boss,fighters,dt);
@@ -228,19 +242,20 @@ const zombieApocalypse = (() => {
   function receive(frame) {
     ({wave,pending,nextWaveAt}=frame);
     if (wave===finalRound && map!==district) { map=district; arenaOverview.reset(); camera.snap=true; }
+    guestWindow=frame.window ?? -1;
     boss=meteorGas.zombies.find(zombie=>zombie.boss) || null;
     renderHud();
     syncSpectator();
     if (typeof frame.outcome==='boolean' && state==='playing') conclude(frame.outcome);
   }
 
-  function drawFloor(zone=map) {
+  function drawFloor(zone=map,previewWindow) {
     if (ground.width!==zone.width || ground.height!==zone.height) {
       ground.width=zone.width; ground.height=zone.height;
       const ink=ground.getContext('2d');
       const horizontal=zone.height/2-82, vertical=zone.width/2-69;
-      ink.fillStyle='#363b48'; ink.fillRect(0,0,zone.width,zone.height);
-      ink.fillStyle='#535568'; ink.fillRect(0,horizontal,zone.width,167);
+      ink.fillStyle='#29364e'; ink.fillRect(0,0,zone.width,zone.height);
+      ink.fillStyle='#445471'; ink.fillRect(0,horizontal,zone.width,167);
       ink.fillRect(vertical,0,139,zone.height);
       ink.fillStyle='#9c967167';
       for (let i=0;i<zone.width;i+=108) ink.fillRect(i,horizontal+82,49,4);
@@ -275,10 +290,13 @@ const zombieApocalypse = (() => {
         }
         for (let cluster=0;cluster<6;cluster++) {
           const gx=x+(cluster%3)*w*.46, gy=y+Math.floor(cluster/3)*h*.92;
+          const growth=ink.createRadialGradient(gx,gy,2,gx,gy,38);
+          growth.addColorStop(0,'#7ec89a48');growth.addColorStop(1,'#82d5b000');
+          ink.fillStyle=growth; ink.fillRect(gx-38,gy-38,76,76);
           for (let leaf=0;leaf<12;leaf++) {
             const a=leaf*2.4, distance=6+(leaf*17+cluster*11)%27;
             const px=gx+Math.cos(a)*distance, py=gy+Math.sin(a)*distance;
-            ink.fillStyle=['#4b6746','#768c51','#687e4d','#374b3b'][leaf%4];
+            ink.fillStyle=['#476c56','#86b789','#679f68','#314a42'][leaf%4];
             ink.beginPath(); ink.ellipse(px,py,7+(leaf*3)%9,4+leaf%4,a,0,Math.PI*2); ink.fill();
           }
         }
@@ -291,7 +309,7 @@ const zombieApocalypse = (() => {
       moon.addColorStop(0,'#a1bde735'); moon.addColorStop(1,'#98ace100');
       ink.fillStyle=moon; ink.fillRect(0,0,zone.width,zone.height);
       const shade=ink.createRadialGradient(zone.width/2,zone.height/2,160,zone.width/2,zone.height/2,zone.width*.6);
-      shade.addColorStop(0,'#1d153000'); shade.addColorStop(1,'#151225b8');
+      shade.addColorStop(0,'#101a3200'); shade.addColorStop(1,'#11182ed1');
       ink.fillStyle=shade; ink.fillRect(0,0,zone.width,zone.height);
     }
     ctx.drawImage(ground,0,0);
@@ -299,7 +317,8 @@ const zombieApocalypse = (() => {
     lamps.forEach(([x,y],index)=>{
       ctx.save();
       const glint=Math.sin(time*2.3+index*18)*Math.sin(time*8.7+index*11);
-      const intensity=glint<-.48 ? .22 : .8;
+      const broken=index===1;
+      const intensity=broken ? 0 : glint<-.48 ? .22 : .7;
       ctx.globalAlpha=intensity;
       const light=ctx.createRadialGradient(x+13,y-17,3,x+13,y-17,72);
       light.addColorStop(0,'#ffe1a882'); light.addColorStop(1,'#e4b87900');
@@ -307,15 +326,38 @@ const zombieApocalypse = (() => {
       ctx.globalAlpha=1;
       ctx.strokeStyle='#252535'; ctx.lineWidth=4;
       ctx.beginPath(); ctx.moveTo(x,y+10); ctx.lineTo(x+5,y-24);
-      ctx.lineTo(x+19,y-23); ctx.stroke();
-      ctx.fillStyle=intensity>.5?'#ffdf9b':'#8b776d'; ctx.fillRect(x+11,y-22,9,4);
+      ctx.lineTo(x+19,broken?y-8:y-23); ctx.stroke();
+      ctx.fillStyle=intensity>.5?'#ffdf9b':'#8b776d'; ctx.fillRect(x+11,broken?y-8:y-22,9,4);
       ctx.restore();
     });
     if(state==='menu') return;
-    for (const [x,y] of zone===district ? districtGates : gates) {
-      ctx.fillStyle='#261c34'; ctx.beginPath(); ctx.ellipse(x,y,30,18,0,0,TAU); ctx.fill();
-      ctx.strokeStyle='#a67bbc'; ctx.lineWidth=2; ctx.stroke();
+    const lit=previewWindow ?? (friendMatch.guest ? guestWindow : illuminatedWindow());
+    const entries=zone===district ? districtGates : gates;
+    entries.forEach(([x,y],index)=>drawWindow(x,y,index===lit));
+  }
+
+  function drawWindow(x,y,lit) {
+    ctx.save();
+    if (lit) {
+      const light=ctx.createRadialGradient(x,y-16,4,x,y-13,82);
+      light.addColorStop(0,'#fff1a8be'); light.addColorStop(1,'#e9964c00');
+      ctx.fillStyle=light; ctx.fillRect(x-82,y-95,164,164);
     }
+    ctx.fillStyle='#394559';
+    ctx.beginPath();
+    ctx.moveTo(x-32,y+2); ctx.lineTo(x-30,y-31); ctx.lineTo(x-17,y-37); ctx.lineTo(x-4,y-31);
+    ctx.lineTo(x+11,y-38); ctx.lineTo(x+28,y-32); ctx.lineTo(x+32,y+2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=lit?'#ffdd89':'#171f37';
+    ctx.fillRect(x-23,y-26,46,23);
+    ctx.fillStyle='#5d637d'; ctx.fillRect(x-29,y-3,58,4);
+    ctx.fillStyle='#374055';
+    ctx.beginPath(); ctx.moveTo(x-23,y-26); ctx.lineTo(x-9,y-26); ctx.lineTo(x-16,y-14);
+    ctx.lineTo(x-18,y-19); ctx.lineTo(x-23,y-12); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x+24,y-26); ctx.lineTo(x+24,y-13); ctx.lineTo(x+15,y-16);
+    ctx.lineTo(x+10,y-26); ctx.fill();
+    ctx.strokeStyle=lit?'#9b775d':'#414d65'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(x-3,y-25); ctx.lineTo(x+1,y-16); ctx.lineTo(x-2,y-5); ctx.stroke();
+    ctx.restore();
   }
 
   function drawBoss(zombie) {
@@ -328,37 +370,22 @@ const zombieApocalypse = (() => {
       ctx.arc(x,y,bossReach,-Math.PI/2,-Math.PI/2+TAU*clamp(1-(zombie.slamAt-time)/.65,0,1));
       ctx.stroke(); ctx.restore();
     }
-    const gait=Math.sin((zombie.walkPhase||0)*.75);
+    const walking=time-(zombie.lastWalk??-1)<.13;
+    const attacking=zombie.slamAt>time || zombie.swipeUntil>time;
+    const step=Math.floor((zombie.walkPhase||0)/1.5)%2;
+    const frame=attacking?1:walking?2+step:0;
     const facing=Math.cos(angle)<0?-1:1;
-    ctx.save(); ctx.translate(x,y); ctx.scale(facing,1);
-    ctx.fillStyle='#19152d92'; ctx.beginPath(); ctx.ellipse(0,5,58,17,0,0,TAU); ctx.fill();
-    function limb(ax,ay,bx,by,width,color) {
-      ctx.lineCap='round'; ctx.strokeStyle='#211e31'; ctx.lineWidth=width+6;
-      ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
-      ctx.strokeStyle=color; ctx.lineWidth=width; ctx.stroke();
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.fillStyle='#19152d92';
+    ctx.beginPath(); ctx.ellipse(0,3,53,14,0,0,TAU); ctx.fill();
+    ctx.scale(facing,1);
+    if (zombie.hit>0) ctx.filter='brightness(1.25)';
+    if (bossAtlas.complete && bossAtlas.naturalWidth) {
+      const bob=walking&&!attacking ? (step ? 0 : -2) : 0;
+      ctx.drawImage(bossAtlas,frame%2*bossFrame,Math.floor(frame/2)*bossFrame,bossFrame,bossFrame,
+        -bossSize/2,-bossSize+6+bob,bossSize,bossSize);
     }
-    // Four legs and four arms connect to one body. The outer hands swing behind the shoulders.
-    for (const sign of [-1,1]) {
-      limb(sign*20,-30,sign*46,1+sign*gait*6,17,'#42654b');
-      limb(sign*16,-24,sign*25,7-sign*gait*7,23,'#688753');
-      limb(sign*27,-76,sign*72,-38+sign*gait*7,18,'#60734d');
-      limb(sign*30,-62,sign*61,-9-sign*gait*8,22,'#81914f');
-      ctx.fillStyle='#b2ba65'; ctx.beginPath();
-      ctx.ellipse(sign*62,-10-sign*gait*8,13,9,0,0,TAU); ctx.fill();
-    }
-    const body=ctx.createLinearGradient(-42,-44,42,-84);
-    body.addColorStop(0,'#3c6353'); body.addColorStop(.5,'#819655'); body.addColorStop(1,'#3a4d44');
-    ctx.fillStyle=body; ctx.strokeStyle='#252238'; ctx.lineWidth=5;
-    ctx.beginPath(); ctx.roundRect(-42,-94,84,78,26); ctx.fill(); ctx.stroke();
-    const faces=['gummy','vampire','pizzeria','cat','tank','bomber','zen','banana','gamer','chuck',
-      'soldier','hank','army','commander','agent','dude','jack','bob','teacher','principal'];
-    const slots=[[0,-119,58],[-42,-104,43],[43,-106,46],[-61,-76,30],[61,-76,30],[-31,-75,23],[30,-75,23],
-      [-15,-75,18],[15,-75,18],[-32,-57,17],[-15,-57,17],[0,-57,17],[15,-57,17],[32,-57,17],
-      [-27,-39,16],[-9,-39,16],[9,-39,16],[27,-39,16],[-47,-30,17],[47,-30,17]];
-    const shift=Math.floor(time/5)%faces.length;
-    slots.forEach(([left,top,size],index)=>{
-      battleFighters.drawZombieFace(faces[(index+shift)%faces.length],left,top,size);
-    });
     ctx.restore();
     if (zombie.shielded) {
       ctx.save();
@@ -371,5 +398,5 @@ const zombieApocalypse = (() => {
   }
 
   return {mapIndex,arena,district,active,startRound,drawFloor,drawBoss,update,receive,
-    pack:()=>({wave,pending,nextWaveAt,outcome})};
+    pack:()=>({wave,pending,nextWaveAt,outcome,window:illuminatedWindow()})};
 })();

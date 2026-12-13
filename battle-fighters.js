@@ -234,10 +234,24 @@ const battleFighters = (() => {
     const eyes = zombieEyeMask(pixels,kind,running);
     for (let i=0;i<data.length;i+=4) {
       if (!data[i+3]) continue;
-      const brightness = .21*data[i]+.72*data[i+1]+.07*data[i+2];
-      data[i] = 13+brightness*.53;
-      data[i+1] = 30+brightness*.94;
-      data[i+2] = 9+brightness*.44;
+      const red=data[i], green=data[i+1], blue=data[i+2];
+      const brightness = .21*red+.72*green+.07*blue;
+      const y=Math.floor(i/(sheet.width*4));
+      const bodyHeight=y%192;
+      const peach = Math.min((red-green-7)/15,(green-blue-4)/10,
+        (green-red*.51)/20,(blue-red*.29)/18,(red-65)/55);
+      const catFur = kind==='cat' && bodyHeight<112 ? Math.min((red-green-9)/17,(green-blue-8)/16,(red-95)/45) : 0;
+      const mouseFur = kind==='chuck' && bodyHeight>23 && bodyHeight<76
+        ? Math.min((27-(Math.max(red,green,blue)-Math.min(red,green,blue)))/18,(brightness-50)/64) : 0;
+      const vampireSkin = kind==='vampire'
+        ? Math.min((red-95)/35,(green-50)/32,(blue-green+12)/20,(red-green-4)/15) : 0;
+      const skin = kind==='pizzeria' || (bodyHeight>128 && kind!=='zen')
+        ? 0 : clamp(Math.max(peach,catFur,mouseFur,vampireSkin),0,1);
+      // Keep the original red, purple and gold wardrobe. Shift warmer skin tones
+      // along the original lighting so painted shadows still read on a small sprite.
+      data[i] = red*.88+(22+brightness*.47-red*.88)*skin;
+      data[i+1] = green*.92+(39+brightness*.84-green*.92)*skin;
+      data[i+2] = blue*.93+(14+brightness*.46-blue*.93)*skin;
     }
     for (const {point,light,weight} of eyes) {
       const shade = Math.sqrt(light/255);
@@ -270,24 +284,6 @@ const battleFighters = (() => {
       origin = {x, y};
     }
     return origin;
-  }
-
-  function drawZombieFace(kind,x,y,size) {
-    const art=appearance({zombie:true},kind,false);
-    if (!art) return;
-    const source=art.sheet ? art.sheet() : art.image;
-    const row=Number(eyeFrames[kind].length>1);
-    const eyes=eyeFrames[kind][row][0];
-    const width=kind==='gummy' ? 120 : 95;
-    const left=clamp((eyes[0]+eyes.at(-2))/2-width/2,0,192-width);
-    const top=Math.max(0,eyes[1]-41);
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(x,y,size*.49,size*.44,0,0,TAU);
-    ctx.clip();
-    ctx.drawImage(zombieSheet(source,kind,false),left,row*192+top,width,73,
-      x-size/2,y-size*.43,size,size*.86);
-    ctx.restore();
   }
 
   function draw(actor, isPlayer, kind, art, sizeScale = 1) {
@@ -357,5 +353,5 @@ const battleFighters = (() => {
     }
   }
 
-  return {appearance, draw, drawZombieFace, muzzle, fighterScale};
+  return {appearance, draw, muzzle, fighterScale};
 })();

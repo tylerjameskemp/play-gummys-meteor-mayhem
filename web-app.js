@@ -1,7 +1,6 @@
 (() => {
   const publicLink = 'https://tylerjameskemp.github.io/play-gummys-meteor-mayhem/';
   const dialog = document.querySelector('#appHelp');
-  const transferDialog = document.querySelector('#transferDialog');
   const link = document.querySelector('#appLink');
   const install = document.querySelector('#installGame');
   let installPrompt;
@@ -49,48 +48,72 @@
 
   async function watchGameUpdates() {
     const workers = navigator.serviceWorker;
-    const registration = await workers.register('./sw.js', {updateViaCache:'none'});
+    const build = document.querySelector('meta[name="game-build"]')?.content;
     const lobby = document.querySelector('#lobby');
+    const setup = document.querySelector('#menu');
     let controller = workers.controller;
+    let registration;
     let needsReload = false;
     let lastCheck = 0;
+    let checking = false;
 
-    function updateInLobby() {
-      if (document.hidden || lobby.classList.contains('hidden') || dialog.open || transferDialog?.open) return;
+    function updateBetweenBrawls() {
+      const onMenu = !lobby.classList.contains('hidden') || !setup.classList.contains('hidden');
+      if (document.hidden || !onMenu || document.querySelector('dialog[open]')) return;
       if (needsReload) {
         location.reload();
         return;
       }
-      registration.waiting?.postMessage('activate-in-lobby');
+      registration?.waiting?.postMessage('activate-in-lobby');
     }
 
-    function checkForRelease() {
-      if (document.hidden) return;
-      updateInLobby();
-      if (Date.now() - lastCheck < 60000) return;
+    async function checkForRelease(force = false) {
+      if (document.hidden || !registration) return;
+      updateBetweenBrawls();
+      if (checking || (!force && Date.now() - lastCheck < 60000)) return;
+      checking = true;
       lastCheck = Date.now();
-      registration.update().catch(() => {}); // Keep playing when offline.
+      workers.controller?.postMessage('report-game-build');
+      try { await registration.update(); }
+      catch { /* Keep playing when offline. */ }
+      finally {
+        checking = false;
+        updateBetweenBrawls();
+      }
     }
 
     workers.addEventListener('controllerchange', () => {
-      needsReload = Boolean(controller);
+      needsReload ||= Boolean(controller && controller!==workers.controller);
       controller = workers.controller;
-      updateInLobby();
+      controller?.postMessage('report-game-build');
+      updateBetweenBrawls();
     });
+    workers.addEventListener('message', event => {
+      if (event.source!==workers.controller || event.data?.type!=='game-build' || !build) return;
+      if (event.data.build!==build) needsReload = true;
+      updateBetweenBrawls();
+    });
+
+    registration = await workers.register('./sw.js',{updateViaCache:'none'});
     function watchDownload() {
       const worker = registration.installing;
       worker?.addEventListener('statechange', () => {
-        if (worker.state === 'installed') updateInLobby();
+        if (worker.state==='installed') updateBetweenBrawls();
       });
     }
-    registration.addEventListener('updatefound', watchDownload);
+    registration.addEventListener('updatefound',watchDownload);
     watchDownload();
-    new MutationObserver(checkForRelease).observe(lobby, {attributes:true, attributeFilter:['class']});
-    dialog.addEventListener('close', updateInLobby);
-    transferDialog?.addEventListener('close', updateInLobby);
-    document.addEventListener('visibilitychange', checkForRelease);
-    window.addEventListener('online', checkForRelease);
-    window.setInterval(checkForRelease, 60000);
-    checkForRelease();
+    const menuObserver = new MutationObserver(()=>checkForRelease());
+    for (const screen of [lobby,setup]) {
+      menuObserver.observe(screen,{attributes:true,attributeFilter:['class']});
+    }
+    for (const openable of document.querySelectorAll('dialog')) {
+      openable.addEventListener('close',updateBetweenBrawls);
+    }
+    document.addEventListener('visibilitychange',()=>checkForRelease(true));
+    window.addEventListener('pageshow',()=>checkForRelease(true));
+    window.addEventListener('online',()=>checkForRelease(true));
+    window.setInterval(checkForRelease,60000);
+    checkForRelease(true);
   }
 })();

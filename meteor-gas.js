@@ -5,7 +5,7 @@ const meteorGas = (() => {
   const interval = 2;
   const arrivalDelay = 2;
   const arrivalNotice = 3;
-  const closingTime = 220;
+  const closingTime = 180;
   const edgeInset = 32;
   const edgeCurve = 52;
   const finalRadius = 115;

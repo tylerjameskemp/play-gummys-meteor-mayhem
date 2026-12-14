@@ -54,7 +54,7 @@ const vampire = (() => {
 
   function validTarget(actor,target) {
     return target && target.hp>0 && sideOf(actor)!==sideOf(target) && !(target.spawnUntil>time) &&
-      (target===player || enemies.includes(target) || allies.includes(target));
+      (target===player || enemies.includes(target) || allies.includes(target) || meteorGas.zombies.includes(target));
   }
 
   function landingNear(actor,target) {

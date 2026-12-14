@@ -21,6 +21,7 @@ const zombieApocalypse = (() => {
   };
   const waves = [5,8,12,16,20,24];
   const finalRound = waves.length+1;
+  const winTrophies = 48;
   const gates = [[70,100],[920,95],[1760,108],[69,715],[1765,715],[77,1304],[920,1340],[1757,1308]];
   const districtGates = [[115,105],[590,67],[1075,108],[71,433],[1106,433],[127,747],[590,790],[1050,747]];
   const survivorSpawns = [[934,670],[920,740],[1016,704]];
@@ -56,14 +57,27 @@ const zombieApocalypse = (() => {
   let paintedZone, paintedBuildings = false, paintedSurface = false, paintedDetails = false;
   let cityTiles;
   let wave = 0, pending = 0, nextWaveAt = 0, nextSpawn = 0, serial = 0, gateOffset = 0, guardCount = 0;
-  let outcome = null, boss = null, guestWindow = -1;
+  let outcome = null, boss = null, guestWindow = -1, withPartners = false;
 
   function active() { return selected===mapIndex; }
 
-  function startRound() {
+  function rollPartners() {
+    const choices=HERO_TYPES.slice();
+    return [-75,75].map(offset=>{
+      const [kind]=choices.splice(Math.floor(rand(0,choices.length)),1);
+      const name=kind==='soldier'?'Soldier':document.querySelector('[data-hero="'+kind+'"] strong').textContent;
+      const health=HERO_HP[kind];
+      return {partnerOffset:offset,kind,onlineName:name,hp:health,max:health,r:19,angle:0,hit:0,stun:0,
+        mech:0,fire:rand(.2,.8),special:rand(4,8),allyTimer:rand(2,6),turn:0};
+    });
+  }
+
+  function startRound(usePartners=false) {
     const enabled = active();
     hud.hidden = !enabled;
+    withPartners = enabled && usePartners;
     if (!enabled) return;
+    if(withPartners) enemies=rollPartners();
     meteorGas.receive(null,[]);
     wave = pending = serial = 0;
     guardCount = 4;
@@ -180,6 +194,22 @@ const zombieApocalypse = (() => {
     }
   }
 
+  function partnerTarget(actor,dt) {
+    const target=closestOpponent(actor,460,other=>other.shielded || !other.zombie);
+    if(target) return target;
+    const leader=player.hp>0 ? player : enemies.find(other=>other!==actor && other.hp>0);
+    if(leader && dist(actor,leader)>125) {
+      const anchor={x:clamp(leader.x+actor.partnerOffset,actor.r,map.width-actor.r),
+        y:clamp(leader.y+35,actor.r,map.height-actor.r)};
+      arenaOverview.approachPing(actor,anchor,25,207,dt);
+    } else {
+      const zombie=meteorGas.zombies.find(other=>other.hp>0 && !other.shielded &&
+        (player.hp<=0 || dist(actor,other)<500));
+      if(zombie) arenaOverview.approachPing(actor,zombie,176,180,dt);
+    }
+    return null;
+  }
+
   function update(dt) {
     const survivors=[player,...enemies];
     trackSurvivors(survivors);
@@ -223,11 +253,11 @@ const zombieApocalypse = (() => {
 
   function conclude(won) {
     outcome=won;
-    finish(won);
+    finish(won,winTrophies);
     document.querySelector('#resultLabel').textContent='ZOMBIE APOCALYPSE';
     document.querySelector('#resultTitle').textContent=won?'CITY SAVED!':'THE CITY FELL';
     document.querySelector('#resultDesc').textContent=won
-      ? 'Your squad beat all seven rounds and the Zombie Merge. You earned 12 trophies.'
+      ? 'Your squad beat all seven rounds and the Zombie Merge. You earned '+winTrophies+' trophies.'
       : 'Your squad ran out of lives in round '+Math.max(1,wave)+'.';
   }
 
@@ -533,6 +563,7 @@ const zombieApocalypse = (() => {
     ctx.fillText(bossName,x,y-153);
   }
 
-  return {mapIndex,arena,district,active,startRound,drawFloor,drawBoss,update,receive,
+  return {mapIndex,arena,district,active,startRound,partnerTarget,drawFloor,drawBoss,update,receive,
+    get withPartners(){return withPartners;},
     pack:()=>({wave,pending,nextWaveAt,outcome,window:illuminatedWindow()})};
 })();

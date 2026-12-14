@@ -79,11 +79,13 @@
 .detail-layout,.detail-info,.stats-grid article,.selected-hero {min-width:0;}
 .top {top:var(--top);left:var(--left);right:var(--right);}
 .bottom {bottom:var(--bottom);left:var(--left);right:var(--right);}
+.brawl-actions {display:grid;gap:8px;}
+.brawl-actions .play {white-space:normal;}
 @media (max-width:640px) {
   .heroes-header-right {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px;}
   .shop-title,.heroes-title,.heroes-header-right {min-width:0;}
   .menu-footer {flex-wrap:wrap;gap:10px;}
-  .menu-footer .play {width:100%;}
+  .menu-footer .brawl-actions {width:100%;}
   .maps {grid-template-columns:repeat(2,minmax(0,1fr));}
   .shop-intro {gap:8px;}
   .detail-layout {grid-template-columns:minmax(0,1fr);}

@@ -1,5 +1,5 @@
 // The release builder assigns the build ID and lists every playable asset.
-const build = '744513ed32408cfc';
+const build = '8f2cffee1fef6204';
 const scope = self.registration.scope;
 const prefix = 'gummy-meteor-mayhem:' + scope + ':';
 const version = prefix + build;

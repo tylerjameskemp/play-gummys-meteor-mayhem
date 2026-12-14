@@ -17,11 +17,13 @@ const gummyFriends = (() => {
   const requests = document.querySelector('#friendRequests');
   const matches = document.querySelector('#friendBrawls');
   const launch = document.querySelector('#friendsLaunch');
+  const squadStart = document.querySelector('#startHordeSquad');
   const browserOnline = location.protocol !== 'file:';
   let session, me, refreshTask, syncTask, profileTask, connecting;
   const rooms=new Map();
   let outgoingSquad=[], joinAttempt=0;
   let lastLists = '';
+  const modeNames={teams:'Team Battle',zombies:'Zombie Apocalypse',horde:'Zombie Horde'};
   try { session=JSON.parse(localStorage.getItem(storageKey)||'null'); } catch {}
 
   function cachedProfile() {
@@ -180,10 +182,13 @@ const gummyFriends = (() => {
   }
 
   function render(data) {
-    const apocalypse=battleMode.value==='zombies';
-    const mode=apocalypse?'zombies':'teams';
-    outgoingSquad=data.brawls.filter(invite=>invite.host===me.id&&invite.mode==='zombies');
-    document.querySelector('#zombieInviteHint').hidden=!apocalypse;
+    const mode=friendMatch.mode ?? zombieMatchMode();
+    const zombieSquad=mode!=='teams';
+    outgoingSquad=data.brawls.filter(invite=>invite.host===me.id&&invite.mode!=='teams');
+    const hint=document.querySelector('#zombieInviteHint');
+    hint.hidden=!zombieSquad;
+    hint.textContent=mode==='horde'?'Invite up to nine online friends. Start when they’re ready and computer players fill open spots.'
+      :'Invite two online friends. The squad starts when both join.';
     const incoming = data.brawls.filter(brawl=>brawl.guest===me.id&&brawl.status==='pending');
     const count = data.requests.length+incoming.length;
     launch.querySelector('b').hidden=!count;
@@ -201,12 +206,12 @@ const gummyFriends = (() => {
     const mapNames=maps.map(map=>map.name);
     matches.replaceChildren();
     for (const request of incoming) {
-      const modeName=request.mode==='zombies'?'Zombie Apocalypse':'Team Battle';
+      const modeName=modeNames[request.mode] ?? modeNames.teams;
       line(matches,request.username,`${modeName} · ${mapNames[request.mapIndex]}`,[
         button('Accept',reply('reply_brawl',request.id,true)),button('Ignore',reply('reply_brawl',request.id,false),true)
       ]);
     }
-    for (const invited of data.brawls.filter(brawl=>brawl.host===me.id&&(brawl.status==='pending'||brawl.mode==='zombies'))) {
+    for (const invited of data.brawls.filter(brawl=>brawl.host===me.id&&(brawl.status==='pending'||brawl.mode!=='teams'))) {
       const pending=invited.status==='pending';
       const actions=pending?[button('Cancel',async()=>{await api('close_brawl',{id:invited.id});await sync();},true)]:[];
       line(matches,invited.username,pending?'Waiting for them to accept':'Invite accepted',actions);
@@ -214,8 +219,8 @@ const gummyFriends = (() => {
     friendList.replaceChildren();
     for(const friend of data.friends) {
       const alreadyInvited=data.brawls.some(invite=>invite.host===me.id&&invite.guest===friend.id);
-      const play=friend.online&&!alreadyInvited ? [button(apocalypse?'Invite':'Play',async()=>{
-        await api('invite_brawl',{id:friend.id,mapIndex:apocalypse?zombieApocalypse.mapIndex:selected,mode});
+      const play=friend.online&&!alreadyInvited ? [button(zombieSquad?'Invite':'Play',async()=>{
+        await api('invite_brawl',{id:friend.id,mapIndex:zombieSquad?zombieApocalypse.mapIndex:selected,mode});
         await sync();
       })] : [];
       line(friendList,friend.username,friend.online?'Online':'Offline',play);
@@ -228,15 +233,15 @@ const gummyFriends = (() => {
   async function sync() {
     if (!session || document.hidden || profileTask) return;
     if (!syncTask) syncTask=(async()=>{
-      const data=await api('sync',{zombieApocalypse:true});
+      const data=await api('sync',{zombieApocalypse:true,zombieHorde:true});
       setProfile(data.me);
       render(data);
       if (connecting || state!=='menu' ||
         document.querySelector('#playerProfileDialog[open], #gameUpdate[open]')) return;
       for (const invite of data.brawls) {
         if (state!=='menu' || invite.status!=='accepted' || rooms.has(invite.id)) continue;
-        const sameSquad=rooms.size===1 && friendMatch.waiting && invite.mode==='zombies' && invite.host===me.id
-          && Array.from(rooms.values()).every(open=>open.mode==='zombies'&&open.host===me.id);
+        const sameSquad=friendMatch.waiting && invite.mode!=='teams' && invite.host===me.id
+          && Array.from(rooms.values()).every(open=>open.mode===invite.mode&&open.host===me.id);
         if (!rooms.size || sameSquad) await join(invite);
       }
     })().finally(()=>{syncTask=null;});
@@ -264,7 +269,7 @@ const gummyFriends = (() => {
       connection=await gummyMatchRelay.open(host,key,token,invite.id);
       if (attempt!==joinAttempt || state!=='menu') { connection.close(); return; }
       rooms.set(invite.id,invite);
-      if (invite.mode==='zombies') status.textContent='Waiting for the full squad…';
+      if (invite.mode!=='teams') status.textContent='Waiting for the squad…';
       friendMatch.connect(connection,invite.host===me.id,invite.mapIndex,invite.username,reason=>{
         rooms.delete(invite.id);
         api('close_brawl',{id:invite.id}).catch(()=>{});
@@ -273,8 +278,12 @@ const gummyFriends = (() => {
           status.textContent=reason;
         }
         sync().catch(()=>{});
-      },()=>dialog.close(),{mode:invite.mode,ownName:me.username,onWaiting:(ready,required)=>{
-        if (invite.mode==='zombies') status.textContent=`Waiting for friends · ${ready} of ${required} connected`;
+      },()=>{
+        for (const pending of outgoingSquad) if (!rooms.has(pending.id)) api('close_brawl',{id:pending.id}).catch(()=>{});
+        dialog.close();
+      },{mode:invite.mode,ownName:me.username,onWaiting:(ready,required)=>{
+        if (invite.mode!=='teams') status.textContent=`Waiting for friends · ${ready} of ${required} connected`;
+        squadStart.hidden=invite.mode!=='horde'||ready===0;
       }});
     } catch {
       connection?.close();
@@ -292,7 +301,11 @@ const gummyFriends = (() => {
   });
   document.querySelector('#friendsClose').addEventListener('click',()=>dialog.close());
   document.querySelector('#friendsSkip').addEventListener('click',()=>dialog.close());
+  squadStart.addEventListener('click',()=>{
+    if (!friendMatch.startHorde()) status.textContent='Zombie Horde has ended for today.';
+  });
   dialog.addEventListener('close',()=>{
+    squadStart.hidden=true;
     if (friendMatch.waiting || connecting) {
       joinAttempt++;
       const pending=outgoingSquad.filter(invite=>!rooms.has(invite.id));

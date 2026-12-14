@@ -19,13 +19,22 @@ const zombieApocalypse = (() => {
     ...arena,name:'Boss District',width:1180,height:850,viewFraction:.25,grass:[],
     walls:[[150,221,135,105],[881,220,145,117],[174,530,142,114],[855,533,145,122]]
   };
-  const waves = [5,8,12,16,20,24];
-  const finalRound = waves.length+1;
-  const winTrophies = 48;
+  const apocalypseRules = {name:'Zombie Apocalypse',waves:[5,8,12,16,20,24],squadSize:3,bosses:1,limit:13,trophies:48};
+  const hordeRules = {name:'Zombie Horde',waves:[18,26,36,48,62,78],squadSize:10,bosses:5,limit:28,trophies:96};
+  const finalRound = apocalypseRules.waves.length+1;
+  const dayMs = 24*60*60*1000;
+  // The Friends backend checks the same Eastern calendar using horde_is_live.
+  const firstHordeDay = Date.UTC(2026,11,19);
+  const easternDate = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'numeric',day:'numeric'});
+  const calendarLabel = new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'});
   const gates = [[70,100],[920,95],[1760,108],[69,715],[1765,715],[77,1304],[920,1340],[1757,1308]];
   const districtGates = [[115,105],[590,67],[1075,108],[71,433],[1106,433],[127,747],[590,790],[1050,747]];
-  const survivorSpawns = [[934,670],[920,740],[1016,704]];
-  const districtSpawns = [[510,633],[590,676],[670,633]];
+  const survivorSpawns = [[934,670],[920,740],[1016,704],[857,688],[812,737],[744,701],
+    [1090,675],[1153,722],[982,780],[868,779]];
+  const districtSpawns = [[510,633],[590,676],[670,633],[430,618],[452,697],[524,746],
+    [654,746],[726,697],[755,618],[591,590]];
+  const bossSpawns = [[590,270],[373,202],[806,202],[386,370],[798,370]];
+  const partnerOffsets = [[-75,35],[75,35],[-110,-30],[110,-30],[0,122],[-85,105],[85,105],[-48,-115],[48,-115]];
   const bossHealth = 500;
   const startingLives = 3;
   const bossReach = 120;
@@ -58,28 +67,44 @@ const zombieApocalypse = (() => {
   let cityTiles;
   let wave = 0, pending = 0, nextWaveAt = 0, nextSpawn = 0, serial = 0, gateOffset = 0, guardCount = 0;
   let outcome = null, boss = null, guestWindow = -1, withPartners = false;
+  let rules = apocalypseRules, bossNumber = 0, nextBossAt = 0;
 
   function active() { return selected===mapIndex; }
 
-  function rollPartners() {
+  function hordeSchedule(now=Date.now()) {
+    const date=Object.fromEntries(easternDate.formatToParts(now).map(({type,value})=>[type,value]));
+    const today=Date.UTC(+date.year,+date.month-1,+date.day);
+    const daysSinceStart=(today-firstHordeDay)/dayMs;
+    const live=daysSinceStart>=0 && daysSinceStart%14===0;
+    const nextDay=daysSinceStart<0 ? firstHordeDay : today+(14-daysSinceStart%14)*dayMs;
+    return {live,nextLabel:calendarLabel.format(nextDay)};
+  }
+
+  function rollPartners(count) {
     const choices=HERO_TYPES.slice();
-    return [-75,75].map(offset=>{
+    return partnerOffsets.slice(enemies.length,enemies.length+count).map((offset,index)=>{
       const [kind]=choices.splice(Math.floor(rand(0,choices.length)),1);
       const name=kind==='soldier'?'Soldier':document.querySelector('[data-hero="'+kind+'"] strong').textContent;
       const health=HERO_HP[kind];
-      return {partnerOffset:offset,kind,onlineName:name,hp:health,max:health,r:19,angle:0,hit:0,stun:0,
+      return {partnerOffset:offset,brawlId:enemies.length+index+1,kind,onlineName:name,hp:health,max:health,r:19,angle:0,hit:0,stun:0,
         mech:0,fire:rand(.2,.8),special:rand(4,8),allyTimer:rand(2,6),turn:0};
     });
   }
 
-  function startRound(usePartners=false) {
+  function replaceGuest(actor) {
+    const offset=partnerOffsets[enemies.indexOf(actor)];
+    Object.assign(actor,{partnerOffset:offset,onlineName:'Gummy',fire:.25,special:6,allyTimer:4,mech:0,turn:0});
+  }
+
+  function startRound(usePartners=false, horde=false) {
     const enabled = active();
     hud.hidden = !enabled;
     withPartners = enabled && usePartners;
     if (!enabled) return;
-    if(withPartners) enemies=rollPartners();
+    rules=horde ? hordeRules : apocalypseRules;
+    if (withPartners && !friendMatch.guest) enemies.push(...rollPartners(rules.squadSize-1-enemies.length));
     meteorGas.receive(null,[]);
-    wave = pending = serial = 0;
+    wave = pending = serial = bossNumber = nextBossAt = 0;
     guardCount = 4;
     nextWaveAt = time+2;
     guestWindow=-1;
@@ -103,7 +128,7 @@ const zombieApocalypse = (() => {
     const isFinal=wave===finalRound;
     const kind = isFinal ? 'gummy' : HERO_TYPES[serial%HERO_TYPES.length];
     const entries=isFinal ? districtGates : gates;
-    const [x,y] = isBoss ? [590,270] : entries[gateIndex(entries)];
+    const [x,y] = isBoss ? bossSpawns[bossNumber-1] : entries[gateIndex(entries)];
     const max = isBoss ? bossHealth : 24+wave*6;
     const zombie = {x,y,hp:max,max,kind,r:isBoss?44:19,side:-1,zombie:true,
       angle:Math.PI/2,hit:0,brawlId:100+(++serial),riseUntil:time+.45,nextHit:time+.45,attackIndex:0};
@@ -116,7 +141,7 @@ const zombieApocalypse = (() => {
   }
 
   function illuminatedWindow() {
-    if (!pending || nextSpawn-time>.52 || meteorGas.zombies.length>=13) return -1;
+    if (!pending || nextSpawn-time>.52 || meteorGas.zombies.length>=rules.limit) return -1;
     return gateIndex(wave===finalRound ? districtGates : gates);
   }
 
@@ -127,6 +152,14 @@ const zombieApocalypse = (() => {
     nextSpawn=time+.58;
   }
 
+  function callBoss() {
+    nextBossAt=0;
+    bossNumber++;
+    guardCount=4;
+    spawn(true);
+    summonGuards();
+  }
+
   function enterBossDistrict() {
     map=district;
     placeSquad(districtSpawns);
@@ -134,8 +167,7 @@ const zombieApocalypse = (() => {
     arenaOverview.reset();
     syncSpectator();
     bullets=[]; grenades=[]; puddles=[]; particles=[]; allies=[]; airstrikes=[]; candyRemains=[];
-    spawn(true);
-    summonGuards();
+    callBoss();
   }
 
   function stepBoss(zombie, fighters, dt) {
@@ -199,8 +231,9 @@ const zombieApocalypse = (() => {
     if(target) return target;
     const leader=player.hp>0 ? player : enemies.find(other=>other!==actor && other.hp>0);
     if(leader && dist(actor,leader)>125) {
-      const anchor={x:clamp(leader.x+actor.partnerOffset,actor.r,map.width-actor.r),
-        y:clamp(leader.y+35,actor.r,map.height-actor.r)};
+      const [dx,dy]=actor.partnerOffset;
+      const anchor={x:clamp(leader.x+dx,actor.r,map.width-actor.r),
+        y:clamp(leader.y+dy,actor.r,map.height-actor.r)};
       arenaOverview.approachPing(actor,anchor,25,207,dt);
     } else {
       const zombie=meteorGas.zombies.find(other=>other.hp>0 && !other.shielded &&
@@ -219,10 +252,11 @@ const zombieApocalypse = (() => {
       wave++;
       if (wave===finalRound) enterBossDistrict();
       else {
-        pending=waves[wave-1];
+        pending=rules.waves[wave-1];
         nextSpawn=time+.45;
       }
     }
+    if (nextBossAt && time>=nextBossAt) callBoss();
     if (boss && boss.hp>0) {
       if (!boss.shielded && time>=boss.openUntil) {
         guardCount++;
@@ -233,31 +267,43 @@ const zombieApocalypse = (() => {
         boss.openUntil=time+5;
       }
     }
-    if (pending>0 && time>=nextSpawn && meteorGas.zombies.length<13) {
+    if (pending>0 && time>=nextSpawn && meteorGas.zombies.length<rules.limit) {
       pending--;
       spawn();
-      nextSpawn=time+(boss ? .58 : Math.max(.48,1.25-wave*.095));
+      nextSpawn=time+(boss ? .58 : hordeActive() ? Math.max(.28,.62-wave*.055) : Math.max(.48,1.25-wave*.095));
     }
     const fighters=[...survivors,...allies];
     if (boss) stepBoss(boss,fighters,dt);
     meteorGas.updateZombies(dt,fighters);
     trackSurvivors(survivors);
     if (survivors.every(fighter=>fighter.lives<=0)) { conclude(false); return; }
-    if (boss?.hp<=0) { conclude(true); return; }
-    if (wave && !pending && !meteorGas.zombies.length && !nextWaveAt) {
+    if (boss?.hp<=0) {
+      if (bossNumber===rules.bosses) { conclude(true); return; }
+      boss=null;
+      nextBossAt=time+4;
+      recover(survivors);
+    }
+    if (wave && wave<finalRound && !pending && !meteorGas.zombies.length && !nextWaveAt) {
       nextWaveAt=time+4;
-      for (const fighter of survivors) if (fighter.hp>0) fighter.hp=Math.min(fighter.max,fighter.hp+25);
+      recover(survivors);
     }
     renderHud();
   }
 
+  function recover(fighters) {
+    for (const fighter of fighters) if (fighter.hp>0) fighter.hp=Math.min(fighter.max,fighter.hp+25);
+  }
+
+  function hordeActive() { return active() && rules===hordeRules; }
+
   function conclude(won) {
     outcome=won;
-    finish(won,winTrophies);
-    document.querySelector('#resultLabel').textContent='ZOMBIE APOCALYPSE';
+    finish(won,rules.trophies);
+    document.querySelector('#resultLabel').textContent=rules.name.toUpperCase();
     document.querySelector('#resultTitle').textContent=won?'CITY SAVED!':'THE CITY FELL';
     document.querySelector('#resultDesc').textContent=won
-      ? 'Your squad beat all seven rounds and the Zombie Merge. You earned '+winTrophies+' trophies.'
+      ? (hordeActive() ? 'Your squad defeated all five bosses.' : 'Your squad beat all seven rounds and the Zombie Merge.')+
+        ' You earned '+rules.trophies+' trophies.'
       : 'Your squad ran out of lives in round '+Math.max(1,wave)+'.';
   }
 
@@ -266,6 +312,7 @@ const zombieApocalypse = (() => {
     const remaining=meteorGas.zombies.filter(zombie=>!zombie.boss && zombie.hp>0).length+pending;
     if (boss) waveDetail.textContent=boss.shielded ? 'Shielded · '+remaining+' guards left'
       : 'Attack now · '+Math.max(0,boss.openUntil-time).toFixed(1)+'s';
+    else if (nextBossAt) waveDetail.textContent='Next boss in '+Math.ceil(Math.max(0,nextBossAt-time));
     else waveDetail.textContent=nextWaveAt ? (wave ? 'Next round in ' : 'Starts in ')+Math.ceil(Math.max(0,nextWaveAt-time))
       : remaining+(remaining===1?' zombie left':' zombies left');
     lifeText.textContent=player.lives ?? startingLives;
@@ -276,8 +323,9 @@ const zombieApocalypse = (() => {
     }
     bossBar.hidden=!boss || boss.hp<=0;
     if (boss && boss.hp>0) {
-      bossValue.value=boss.hp;
       bossValue.max=boss.max;
+      bossValue.value=boss.hp;
+      document.querySelector('#zombieBossName').textContent=hordeActive()?'Zombie Merge '+bossNumber+' / '+rules.bosses:bossName;
       document.querySelector('#zombieBossCount').textContent=Math.ceil(boss.hp)+' / '+boss.max;
     }
   }
@@ -290,6 +338,8 @@ const zombieApocalypse = (() => {
 
   function receive(frame) {
     ({wave,pending,nextWaveAt}=frame);
+    bossNumber=frame.bossNumber ?? 1;
+    nextBossAt=frame.nextBossAt ?? 0;
     if (wave===finalRound && map!==district) { map=district; arenaOverview.reset(); camera.snap=true; }
     guestWindow=frame.window ?? -1;
     boss=meteorGas.zombies.find(zombie=>zombie.boss) || null;
@@ -563,7 +613,8 @@ const zombieApocalypse = (() => {
     ctx.fillText(bossName,x,y-153);
   }
 
-  return {mapIndex,arena,district,active,startRound,partnerTarget,drawFloor,drawBoss,update,receive,
+  return {mapIndex,arena,district,active,startRound,partnerTarget,drawFloor,drawBoss,update,receive,hordeSchedule,hordeActive,replaceGuest,
+    maxHordeGuests:hordeRules.squadSize-1,
     get withPartners(){return withPartners;},
-    pack:()=>({wave,pending,nextWaveAt,outcome,window:illuminatedWindow()})};
+    pack:()=>({wave,pending,nextWaveAt,bossNumber,nextBossAt,outcome,window:illuminatedWindow()})};
 })();

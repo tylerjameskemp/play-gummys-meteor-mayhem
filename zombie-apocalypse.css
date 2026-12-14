@@ -6,6 +6,18 @@
 }
 #zombieHud[hidden],#zombieBossBar[hidden] {display:none;}
 #maps [hidden] {display:none;}
+#zombieModeOptions {
+  display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;
+  color:#f5d9f0;font:800 12px/1.2 system-ui;
+}
+#zombieModeOptions[hidden],#startHordeSquad[hidden] {display:none;}
+#zombieModeOptions button {
+  min-height:44px;padding:7px 10px;color:#fdf0ff;background:#452d58;
+  border:2px solid #826795;border-radius:8px;font:inherit;
+}
+#zombieModeOptions button[aria-pressed="true"] {color:#28213a;background:#ffd773;border-color:#ffeba6;}
+#zombieModeOptions button:disabled {color:#d4c0db;border-color:#62516f;}
+#zombieHordeTiming {flex-basis:100%;font:inherit;}
 #zombieWave {font:20px/1 var(--display);letter-spacing:.035em;color:#ffe49a;}
 #zombieBossBar {
   position:absolute;top:calc(var(--top) + 76px);left:50%;transform:translateX(-50%);

@@ -68,12 +68,37 @@ const arenaButtons = maps.map((arena,index)=>{
   return button;
 });
 function refreshLobbyMode() {
-  $('#lobbyMode').textContent = lobbyModePicker.selectedOptions[0].textContent;
+  $('#lobbyMode').textContent = hordeSelected ? 'Zombie Horde' : lobbyModePicker.selectedOptions[0].textContent;
 }
 let regularArena=0;
+let hordeSelected=false;
 lobbyModePicker.addEventListener('change',()=>{
+  hordeSelected=false;
   selectMap(lobbyModePicker.value==='zombies'?zombieApocalypse.mapIndex:regularArena);
 });
+
+function zombieMatchMode() {
+  if (lobbyModePicker.value!=='zombies') return 'teams';
+  return hordeSelected && zombieApocalypse.hordeSchedule().live ? 'horde' : 'zombies';
+}
+
+function refreshBattleOptions() {
+  const apocalypse=lobbyModePicker.value==='zombies';
+  const event=zombieApocalypse.hordeSchedule();
+  if (!event.live) hordeSelected=false;
+  $('#zombieModeOptions').hidden=!apocalypse;
+  const hordeButton=$('#chooseZombieHorde');
+  hordeButton.disabled=!event.live;
+  hordeButton.setAttribute('aria-pressed',String(hordeSelected));
+  $('#chooseZombieApocalypse').setAttribute('aria-pressed',String(!hordeSelected));
+  $('#zombieHordeTiming').textContent=event.live?'Open until midnight Eastern':'Next event '+event.nextLabel+' · Eastern time';
+  $('#start').firstChild.textContent=apocalypse?(hordeSelected?'INVITE FRIENDS ':'INVITE TWO FRIENDS '):'LET’S BRAWL ';
+  $('#startZombieSquad').hidden=!apocalypse;
+  $('.menu-footer p').textContent=!apocalypse ? teamBattle.missionText() : hordeSelected
+    ? 'Take a squad of ten through six bigger waves and five bosses. Win all seven rounds for 96 trophies.'
+    : 'Survive six waves and beat the Zombie Merge for 48 trophies. Bring two friends or roll two random teammates.';
+  refreshLobbyMode();
+}
 
 function selectMap(i) {
   const apocalypse=lobbyModePicker.value==='zombies';
@@ -88,13 +113,7 @@ function selectMap(i) {
   show('#tryVolcanoBob',i===7);
   $('#lobbyMap').textContent = map.name;
   $('#lobbyArenaArt').src = arenaPreviews[i];
-  const startButton=$('#start');
-  startButton.firstChild.textContent=apocalypse?'INVITE TWO FRIENDS ':'LET’S BRAWL ';
-  $('#startZombieSquad').hidden=!apocalypse;
-  $('.menu-footer p').textContent=apocalypse
-    ? 'Survive six waves and beat the Zombie Merge for 48 trophies. Bring two friends or roll two random teammates.'
-    : teamBattle.missionText();
-  refreshLobbyMode();
+  refreshBattleOptions();
   for (const [index,button] of arenaButtons.entries()) {
     button.hidden=apocalypse !== (index===zombieApocalypse.mapIndex);
     button.classList.toggle('active',index===i);
@@ -464,7 +483,13 @@ function updateGamerControls() {
   }
 }
 
-function start({withZombiePartners=false}={}){if(zombieApocalypse.active()&&!friendMatch.active&&!withZombiePartners){$('#friendsLaunch').click();return}gamerControls.clear();candyCommander.stopVoice();prizePile.reset();giveaway.reset();bomber.reset();bobNext="brush";try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume();candyCommander.primeVoice(audioCtx)}catch(e){}catTaps=0;catTapTimer=0;musicClock=0;musicNote=0;allies=[];airstrikes=[];allyTimer=0;candyRemains=[];tankMode=true;tankGhost=null;tankGhostFire=0;tankTaps=0;tankTapTimer=0;enemyControl=0;mech=0;rocketsReady=false;controlled=null;controlTime=0;lastControlTap=0;map=maps[selected];camera.snap=true;const spawnScale=map.scale??1,health=heroHealth(hero);player={x:(selected===3?465:180)*spawnScale,y:(selected===3?490:180)*spawnScale,r:19,hp:health,max:health,angle:0,hit:0};if(selected===4)[player.x,player.y]=basement.start;if(selected===6)[player.x,player.y]=meteorArena.start;if(selected===7)[player.x,player.y]=volcanoArena.start;camera.x=player.x;camera.y=player.y;enemies=[];let spots=selected===4?basement.rivals:selected===6?meteorArena.rivals:selected===7?volcanoArena.rivals:[[1400,150],[1300,500],[1450,850],[800,850],[150,850],[800,350],[200,500],[550,850],[1050,300],[1450,650]];const rosterOffset=Math.floor(Math.random()*HERO_TYPES.length);const rivalKinds=spots.map((_,i)=>HERO_TYPES[(i+rosterOffset)%HERO_TYPES.length]);spots.forEach((p,i)=>enemies.push({side:i+1,x:p[0]*spawnScale,y:p[1]*spawnScale,r:19,hp:HERO_HP[rivalKinds[i]],max:HERO_HP[rivalKinds[i]],angle:Math.PI,hit:0,fire:rand(.5,2),wander:rand(0,TAU),turn:0,kind:rivalKinds[i],special:rand(4,9),mech:0,rockets:false,allyTimer:rand(2,7),stun:0,color:['#e55b87','#f0a140','#7d8ddb','#dc765a','#6aa9af','#c379b5'][i],name:['FIZZY','BOP','ZIG','RASCAL','POP','MELT'][i]}));for(const actor of [player,...enemies]){if(map.walls.some(w=>circleRect(actor.x,actor.y,actor.r,w))){let found=false;for(let radius=24;radius<600&&!found;radius+=16){for(let angle=0;angle<TAU;angle+=Math.PI/12){let x=clamp(actor.x+Math.cos(angle)*radius,actor.r,map.width-actor.r),y=clamp(actor.y+Math.sin(angle)*radius,actor.r,map.height-actor.r);if(!map.walls.some(w=>circleRect(x,y,actor.r,w))){actor.x=x;actor.y=y;found=true;break}}}}}bullets=[];grenades=[];puddles=[];particles=[];cooldown=0;fireTimer=0;mouse.down=false;aimTouch.angle=null;resetTouchPads();friendMatch.configureFighters();const superButton=$('#grenade');superButton.querySelector('small').textContent=hero==='pizzeria'?'PLUSH':'SUPER';superButton.setAttribute('aria-label',hero==='pizzeria'?'Place stuffies':'Use special ability');teamBattle.startRound();meteorGas.reset();zombieApocalypse.startRound(withZombiePartners&&!friendMatch.active);arenaOverview.reset();state='playing';show('#menu',false);show('#result',false);show('#paused',false);show('#hud',true);updateHud()}
+function start({withZombiePartners=false,horde=false}={}) {
+  if (horde && !friendMatch.guest && !zombieApocalypse.hordeSchedule().live) {
+    if (state==='result') menu();
+    refreshBattleOptions();
+    return;
+  }
+  if(zombieApocalypse.active()&&!friendMatch.active&&!withZombiePartners){$('#friendsLaunch').click();return}gamerControls.clear();candyCommander.stopVoice();prizePile.reset();giveaway.reset();bomber.reset();bobNext="brush";try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume();candyCommander.primeVoice(audioCtx)}catch(e){}catTaps=0;catTapTimer=0;musicClock=0;musicNote=0;allies=[];airstrikes=[];allyTimer=0;candyRemains=[];tankMode=true;tankGhost=null;tankGhostFire=0;tankTaps=0;tankTapTimer=0;enemyControl=0;mech=0;rocketsReady=false;controlled=null;controlTime=0;lastControlTap=0;map=maps[selected];camera.snap=true;const spawnScale=map.scale??1,health=heroHealth(hero);player={x:(selected===3?465:180)*spawnScale,y:(selected===3?490:180)*spawnScale,r:19,hp:health,max:health,angle:0,hit:0};if(selected===4)[player.x,player.y]=basement.start;if(selected===6)[player.x,player.y]=meteorArena.start;if(selected===7)[player.x,player.y]=volcanoArena.start;camera.x=player.x;camera.y=player.y;enemies=[];let spots=selected===4?basement.rivals:selected===6?meteorArena.rivals:selected===7?volcanoArena.rivals:[[1400,150],[1300,500],[1450,850],[800,850],[150,850],[800,350],[200,500],[550,850],[1050,300],[1450,650]];const rosterOffset=Math.floor(Math.random()*HERO_TYPES.length);const rivalKinds=spots.map((_,i)=>HERO_TYPES[(i+rosterOffset)%HERO_TYPES.length]);if(!zombieApocalypse.active())spots.forEach((p,i)=>enemies.push({side:i+1,x:p[0]*spawnScale,y:p[1]*spawnScale,r:19,hp:HERO_HP[rivalKinds[i]],max:HERO_HP[rivalKinds[i]],angle:Math.PI,hit:0,fire:rand(.5,2),wander:rand(0,TAU),turn:0,kind:rivalKinds[i],special:rand(4,9),mech:0,rockets:false,allyTimer:rand(2,7),stun:0,color:['#e55b87','#f0a140','#7d8ddb','#dc765a','#6aa9af','#c379b5'][i],name:['FIZZY','BOP','ZIG','RASCAL','POP','MELT'][i]}));for(const actor of [player,...enemies]){if(map.walls.some(w=>circleRect(actor.x,actor.y,actor.r,w))){let found=false;for(let radius=24;radius<600&&!found;radius+=16){for(let angle=0;angle<TAU;angle+=Math.PI/12){let x=clamp(actor.x+Math.cos(angle)*radius,actor.r,map.width-actor.r),y=clamp(actor.y+Math.sin(angle)*radius,actor.r,map.height-actor.r);if(!map.walls.some(w=>circleRect(x,y,actor.r,w))){actor.x=x;actor.y=y;found=true;break}}}}}bullets=[];grenades=[];puddles=[];particles=[];cooldown=0;fireTimer=0;mouse.down=false;aimTouch.angle=null;resetTouchPads();friendMatch.configureFighters();const superButton=$('#grenade');superButton.querySelector('small').textContent=hero==='pizzeria'?'PLUSH':'SUPER';superButton.setAttribute('aria-label',hero==='pizzeria'?'Place stuffies':'Use special ability');teamBattle.startRound();meteorGas.reset();zombieApocalypse.startRound(withZombiePartners,horde);arenaOverview.reset();state='playing';show('#menu',false);show('#result',false);show('#paused',false);show('#hud',true);updateHud()}
 function circleRect(x,y,r,a){if(a.outline){if(x+r<a[0]||x-r>a[0]+a[2]||y+r<a[1]||y-r>a[1]+a[3])return false;return basement.circleHitsOutline(x,y,r,a.outline)}let nx=clamp(x,a[0],a[0]+a[2]),ny=clamp(y,a[1],a[1]+a[3]);return (x-nx)**2+(y-ny)**2<r*r}
 function golferPositions(){return selected===5?Array.from({length:5},(_,i)=>({x:(time*45+i*map.width/5)%(map.width+100)-50,y:(130+i*170)*map.scale,r:16})):[]}
 function move(o,dx,dy){let beforeX=o.x,beforeY=o.y;let steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/8)),sx=dx/steps,sy=dy/steps;for(let i=0;i<steps;i++){let x=clamp(o.x+sx,o.r,map.width-o.r);if(!map.walls.some(w=>circleRect(x,o.y,o.r,w))&&!golferPositions().some(g=>Math.hypot(x-g.x,o.y-g.y)<o.r+g.r))o.x=x;let y=clamp(o.y+sy,o.r,map.height-o.r);if(!map.walls.some(w=>circleRect(o.x,y,o.r,w))&&!golferPositions().some(g=>Math.hypot(o.x-g.x,y-g.y)<o.r+g.r))o.y=y}let traveled=Math.hypot(o.x-beforeX,o.y-beforeY);if(traveled>.01){o.walkPhase=(o.walkPhase||0)+traveled*.075;o.lastWalk=time;o.walkAngle=Math.atan2(o.y-beforeY,o.x-beforeX)}}
@@ -1147,7 +1172,7 @@ $('#grenade').addEventListener('pointerdown',event=>{
   }
   grenade();
 });
-function togglePause(){if(state==='playing'){candyCommander.stopVoice();prizePile.cancel();resetTouchPads();state='paused';show('#paused',true);show('#hud',false)}else if(state==='paused'){state='playing';show('#paused',false);show('#hud',true)}}$('#pause').onclick=togglePause;$('#resume').onclick=togglePause;function menu(reason){arenaOverview.reset();const online=friendMatch.active;friendMatch.leave(typeof reason==='string'?reason:undefined);if(heroBeforeTrial!==null){hero=heroBeforeTrial;heroBeforeTrial=null;refreshShop()}state='menu';show('#lobby',online);show('#hud',false);show('#paused',false);show('#result',false);show('#menu',!online)}function openSetup(section){state='menu';show('#lobby',false);show('#menu',true);refreshShop();if(section){let target=$(section);if(target&&target.scrollIntoView)target.scrollIntoView({block:'center'})}}function openHeroes(fromSetup){show('#lobby',false);show('#menu',false);show('#shopScreen',false);show('#heroesScreen',true);refreshShop();$('#heroesScreen').dataset.fromSetup=fromSetup?'yes':'no'}$('#lobbyHeroes').onclick=()=>openHeroes(false);$('#setupChangeHero').onclick=()=>openHeroes(true);$('#heroesBack').onclick=()=>{show('#heroesScreen',false);if($('#heroesScreen').dataset.fromSetup==='yes')openSetup();else{show('#lobby',true);refreshShop();$('#lobbyHeroes').focus()}};$('#heroBattle').onclick=()=>{show('#heroesScreen',false);openSetup('#maps')};$('#heroesShop').onclick=()=>{show('#heroesScreen',false);$('#lobbyShop').onclick()};$('#lobbyShop').onclick=()=>{show('#lobby',false);show('#menu',false);show('#shopScreen',true);refreshShop()};$('#shopBack').onclick=()=>{show('#shopScreen',false);show('#lobby',true);refreshShop();$('#lobbyShop').focus()};$('#lobbyArena').onclick=()=>openSetup('#battleMode');
+function togglePause(){if(state==='playing'){candyCommander.stopVoice();prizePile.cancel();resetTouchPads();state='paused';show('#paused',true);show('#hud',false)}else if(state==='paused'){state='playing';show('#paused',false);show('#hud',true)}}$('#pause').onclick=togglePause;$('#resume').onclick=togglePause;function menu(reason){arenaOverview.reset();const online=friendMatch.active;friendMatch.leave(typeof reason==='string'?reason:undefined);if(heroBeforeTrial!==null){hero=heroBeforeTrial;heroBeforeTrial=null;refreshShop()}state='menu';show('#lobby',online);show('#hud',false);show('#paused',false);show('#result',false);show('#menu',!online);refreshBattleOptions()}function openSetup(section){state='menu';show('#lobby',false);show('#menu',true);refreshShop();refreshBattleOptions();if(section){let target=$(section);if(target&&target.scrollIntoView)target.scrollIntoView({block:'center'})}}function openHeroes(fromSetup){show('#lobby',false);show('#menu',false);show('#shopScreen',false);show('#heroesScreen',true);refreshShop();$('#heroesScreen').dataset.fromSetup=fromSetup?'yes':'no'}$('#lobbyHeroes').onclick=()=>openHeroes(false);$('#setupChangeHero').onclick=()=>openHeroes(true);$('#heroesBack').onclick=()=>{show('#heroesScreen',false);if($('#heroesScreen').dataset.fromSetup==='yes')openSetup();else{show('#lobby',true);refreshShop();$('#lobbyHeroes').focus()}};$('#heroBattle').onclick=()=>{show('#heroesScreen',false);openSetup('#maps')};$('#heroesShop').onclick=()=>{show('#heroesScreen',false);$('#lobbyShop').onclick()};$('#lobbyShop').onclick=()=>{show('#lobby',false);show('#menu',false);show('#shopScreen',true);refreshShop()};$('#shopBack').onclick=()=>{show('#shopScreen',false);show('#lobby',true);refreshShop();$('#lobbyShop').focus()};$('#lobbyArena').onclick=()=>openSetup('#battleMode');
 $('#lobbyFighter').onclick=()=>{openHeroes(false);showHeroDetail(hero);};
 $('#lobbyPlay').onclick=()=>openSetup();$('#lobbyBack').onclick=()=>{show('#menu',false);show('#lobby',true);refreshShop()};$('#quit').onclick=menu;$('#back').onclick=menu;function startHeroTrial(mapIndex, trialHero) {
   if(state!=='menu' || selected!==mapIndex)return;
@@ -1157,7 +1182,10 @@ $('#lobbyPlay').onclick=()=>openSetup();$('#lobbyBack').onclick=()=>{show('#menu
 }
 $('#tryBasementCat').onclick=()=>startHeroTrial(4,'cat');
 $('#tryVolcanoBob').onclick=()=>startHeroTrial(7,'bob');
-$('#again').onclick=()=>friendMatch.active?menu():start({withZombiePartners:zombieApocalypse.withPartners});
+$('#again').onclick=()=>friendMatch.active?menu():start({withZombiePartners:zombieApocalypse.withPartners,horde:zombieApocalypse.hordeActive()});
 $('#start').onclick=()=>start();
-$('#startZombieSquad').onclick=()=>start({withZombiePartners:true});
+$('#startZombieSquad').onclick=()=>start({withZombiePartners:true,horde:hordeSelected});
+$('#chooseZombieApocalypse').onclick=()=>{hordeSelected=false;refreshBattleOptions();};
+$('#chooseZombieHorde').onclick=()=>{hordeSelected=zombieApocalypse.hordeSchedule().live;refreshBattleOptions();};
+setInterval(()=>{if(state==='menu' && lobbyModePicker.value==='zombies')refreshBattleOptions();},15000);
 selectMap(0);

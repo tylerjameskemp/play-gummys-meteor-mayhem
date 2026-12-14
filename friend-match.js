@@ -58,6 +58,8 @@ const friendMatch = (()=>{
   const onlineRoster=['gummy','soldier','bob','tank','army'];
   const peers=new Map();
   let match, command=0, intervalStamp=0;
+  const zombieMode=mode=>mode==='zombies'||mode==='horde';
+  const hordeInterval=()=>Math.max(updateInterval,peers.size*48);
 
   function controls() {
     if (state!=='playing') return {x:0,y:0,angle:player.angle,fire:false,command};
@@ -67,12 +69,13 @@ const friendMatch = (()=>{
   }
 
   function beginRound() {
-    battleMode.value=match.mode;
+    battleMode.value=zombieMode(match.mode)?'zombies':match.mode;
+    hordeSelected=match.mode==='horde';
     selectMap(match.arena);
     hero='gummy';
     show('#lobby',false);
     match.running=true;
-    start();
+    start({horde:match.mode==='horde',withZombiePartners:match.mode==='horde'});
     $('#again').textContent='BACK TO LOBBY';
     $('#quit').textContent='LEAVE BRAWL';
     match.onStart();
@@ -80,7 +83,7 @@ const friendMatch = (()=>{
 
   function configureFighters() {
     if (!match) return;
-    if (match.mode==='zombies') {
+    if (zombieMode(match.mode)) {
       enemies=[];
       if (!match.hosting) return;
       player.brawlId=0;
@@ -123,7 +126,7 @@ const friendMatch = (()=>{
       if (!actor || actor.hp<=0) continue;
       peer.fire=Math.max(0,peer.fire-dt);
       peer.charge=Math.max(0,peer.charge-dt);
-      if (now-peer.lastSeen>350 || actor.stun>0) continue;
+      if (now-peer.lastSeen>(match.mode==='horde'?1300:350) || actor.stun>0 || actor.spawnUntil>time) continue;
       const speed=220*(inEnemyPuddle(actor)?.75:1)*(actor.webTimer>0?0:1);
       move(actor,input.x*speed*dt,input.y*speed*dt);
       actor.angle=input.angle;
@@ -159,13 +162,14 @@ const friendMatch = (()=>{
       ping:arenaOverview.sharedMark(peer.actor),
       cooldown:peer.charge, blue:$('#bluePoints').textContent, red:$('#redPoints').textContent, guestKnockouts:peer.knockouts,
       result:state==='result'?$('#resultTitle').textContent:null,
-      apocalypse:match.mode==='zombies'?zombieApocalypse.pack():undefined
+      apocalypse:zombieMode(match.mode)?zombieApocalypse.pack():undefined,
+      interval:match.mode==='horde'?hordeInterval():undefined
     };
   }
 
   function applySnapshot(frame, peer) {
     if (!frame.player||!Number.isFinite(frame.player.x)||!Array.isArray(frame.enemies)) return;
-    if (match.mode==='zombies' && !frame.apocalypse) return;
+    if (zombieMode(match.mode) && !frame.apocalypse) return;
     if (!match.running) beginRound();
     time=frame.time;
     player=frame.player;
@@ -179,11 +183,12 @@ const friendMatch = (()=>{
     particles=frame.particles;
     airstrikes=frame.strikes;
     cooldown=frame.cooldown;
+    if (match.mode==='horde') match.interval=clamp(frame.interval||updateInterval,updateInterval,432);
     $('#bluePoints').textContent=frame.blue;
     $('#redPoints').textContent=frame.red;
     $('#myKnockouts').textContent=frame.guestKnockouts;
     arenaOverview.receiveMark(frame.ping);
-    if (match.mode==='zombies') zombieApocalypse.receive(frame.apocalypse);
+    if (zombieMode(match.mode)) zombieApocalypse.receive(frame.apocalypse);
     else if (frame.result && state==='playing') {
       finish(frame.result==='BLUE WINS!');
       $('#resultLabel').textContent='ONLINE TEAM BATTLE';
@@ -203,9 +208,12 @@ const friendMatch = (()=>{
       peer.lastSeen=performance.now();
       if (match.running) return;
       peer.ready=true;
-      const total=Array.from(peers.values()).filter(member=>member.ready).length;
+      const total=readyCount();
       match.onWaiting(total,match.required);
-      if (total===match.required) beginRound();
+      if (total===match.required) {
+        if (match.mode==='horde') startHorde();
+        else beginRound();
+      }
     } else if (event==='input' && body && Number.isFinite(body.angle) && Number.isFinite(body.x) && Number.isFinite(body.y)) {
       peer.lastSeen=performance.now();
       // Clamp before normalizing so very large input values cannot overflow into NaN.
@@ -221,8 +229,9 @@ const friendMatch = (()=>{
 
   function connect(connection,host,mapIndex,name,ended,started,{mode='teams',ownName,onWaiting=()=>{}}={}) {
     if (!match) {
-      match={hosting:host,arena:mapIndex,mode,name:ownName,onStart:started,onWaiting,running:false,required:mode==='zombies'?2:1,
-        previous:{hero,selected,mode:battleMode.value,again:$('#again').innerHTML,quit:$('#quit').textContent}};
+      const required=mode==='horde'?zombieApocalypse.maxHordeGuests:mode==='zombies'?2:1;
+      match={hosting:host,arena:mapIndex,mode,name:ownName,onStart:started,onWaiting,running:false,required,interval:updateInterval,
+        previous:{hero,selected,mode:battleMode.value,hordeSelected,again:$('#again').innerHTML,quit:$('#quit').textContent}};
       intervalStamp=command=0;
     }
     if (match.running || match.mode!==mode || match.arena!==mapIndex || match.hosting!==host ||
@@ -232,6 +241,15 @@ const friendMatch = (()=>{
     peers.set(connection,peer);
     connection.receive=(event,body)=>receive(peer,event,body);
     connection.disconnected=()=>disconnect(peer,'Lost the match connection.');
+  }
+
+  function readyCount() { return Array.from(peers.values()).filter(peer=>peer.ready).length; }
+
+  function startHorde() {
+    if (!match?.hosting || match.mode!=='horde' || match.running || !readyCount() || !zombieApocalypse.hordeSchedule().live) return false;
+    for (const peer of peers.values()) if (!peer.ready) closePeer(peer,undefined,true);
+    beginRound();
+    return true;
   }
 
   function closePeer(peer,reason,sendLeave) {
@@ -244,8 +262,12 @@ const friendMatch = (()=>{
   }
 
   function disconnect(peer,reason) {
-    if (match?.hosting && match.mode==='zombies' && !match.running && peers.size>1) {
+    if (match?.hosting && match.mode==='horde' && match.running) {
+      zombieApocalypse.replaceGuest(peer.actor);
+      closePeer(peer,undefined,false);
+    } else if (match?.hosting && zombieMode(match.mode) && !match.running && peers.size>1) {
       closePeer(peer,reason,false);
+      match.onWaiting(readyCount(),match.required);
     } else menu(reason);
   }
 
@@ -255,12 +277,13 @@ const friendMatch = (()=>{
     for (const peer of peers.values()) {
       if (now-peer.lastSeen>timeout && state!=='result') { disconnect(peer,'The other player is no longer connected.'); return; }
     }
-    if (now-intervalStamp<(match.running?updateInterval:750)) return;
+    const interval=match.mode==='horde'?(match.hosting?hordeInterval():match.interval):updateInterval;
+    if (now-intervalStamp<(match.running?interval:750)) return;
     intervalStamp=now;
     for (const peer of peers.values()) {
       if (match.hosting) {
         if (match.running) peer.connection.send('snapshot',snapshot(peer));
-        else if (match.mode==='zombies') peer.connection.send('waiting');
+        else if (zombieMode(match.mode)) peer.connection.send('waiting');
       } else if (match.running) {
         peer.connection.send('input',controls());
         aimTouch.tapped=false;
@@ -275,6 +298,7 @@ const friendMatch = (()=>{
     $('#again').innerHTML=previous.again;
     $('#quit').textContent=previous.quit;
     hero=previous.hero;
+    hordeSelected=previous.hordeSelected;
     battleMode.value=previous.mode;
     selectMap(previous.selected);
     refreshShop();
@@ -284,7 +308,8 @@ const friendMatch = (()=>{
   function peerFor(actor) {
     for (const peer of peers.values()) if (peer.actor===actor) return peer;
   }
-  return {connect,tick,configureFighters,driveGuest,leave,
+  return {connect,tick,configureFighters,driveGuest,leave,startHorde,
+    useGuestSuper(){if(match?.running && !match.hosting && state==='playing' && player.hp>0 && cooldown<=0)command++;},
     sendPing(id){
       if (!match?.running || match.hosting || state!=='playing' || player.hp>0 || !Number.isInteger(id)) return false;
       peers.values().next().value.connection.send('ping',{id});
@@ -294,6 +319,7 @@ const friendMatch = (()=>{
     recordKnockout(actor){const peer=peerFor(actor); if(peer)peer.knockouts++;},
     clearGuestRecharge(actor){const peer=peerFor(actor); if(peer)peer.fire=peer.charge=0;},
     get guest(){return Boolean(match&&!match.hosting);},
+    get mode(){return match?.mode;},
     get waiting(){return Boolean(match&&!match.running);},
     get active(){return Boolean(match);}
   };

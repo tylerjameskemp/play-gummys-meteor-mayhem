@@ -35,8 +35,15 @@ const zombieApocalypse = (() => {
   bossAtlas.src = 'fighter-art/zombie-merge.png';
   const buildings = new Image();
   buildings.src = 'neighborhood-art/ruined-buildings.png';
+  const cityMaterials = new Image();
+  cityMaterials.src = 'neighborhood-art/ruined-city-materials.jpg';
+  const bossPlaza = new Image();
+  bossPlaza.src = 'neighborhood-art/boss-district-plaza.jpg';
+  const cityDetails = new Image();
+  cityDetails.src = 'neighborhood-art/ruined-city-details.png';
   const buildingCrops = [[25,194,579,358],[693,91,497,462],[28,776,553,418],[689,652,504,558]];
   const buildingOrder = [0,1,2,3,2,3,1,0];
+  const detailCrops = [[199,59,151,440],[537,119,464,337],[25,721,453,155],[536,699,454,173]];
   const bossFrame = 384;
   const bossSize = 176;
   const hud = document.querySelector('#zombieHud');
@@ -46,7 +53,8 @@ const zombieApocalypse = (() => {
   const bossBar = document.querySelector('#zombieBossBar');
   const bossValue = document.querySelector('#zombieBossHealth');
   const ground = document.createElement('canvas');
-  let paintedZone, paintedBuildings = false;
+  let paintedZone, paintedBuildings = false, paintedSurface = false, paintedDetails = false;
+  let cityTiles;
   let wave = 0, pending = 0, nextWaveAt = 0, nextSpawn = 0, serial = 0, gateOffset = 0, guardCount = 0;
   let outcome = null, boss = null, guestWindow = -1;
 
@@ -261,7 +269,7 @@ const zombieApocalypse = (() => {
   }
 
   function drawBuilding(ink,[x,y,w,h],index) {
-    ink.fillStyle = '#121d31ba';
+    ink.fillStyle = '#0b1526b5';
     ink.beginPath();
     ink.roundRect(x+6,y+12,w+12,h+14,14);
     ink.fill();
@@ -272,37 +280,103 @@ const zombieApocalypse = (() => {
     ink.beginPath();
     ink.roundRect(x,y,w,h,6);
     ink.fill();
-    ink.drawImage(buildings,...buildingCrops[buildingOrder[index]],x-3,y-36,w+6,h+40);
+    const overhang=Math.min(36,h*.22);
+    ink.drawImage(buildings,...buildingCrops[buildingOrder[index]],x-3,y-overhang,w+6,h+overhang+4);
+  }
+
+  function makeCityTiles() {
+    const sw=Math.floor(cityMaterials.naturalWidth/2),sh=Math.floor(cityMaterials.naturalHeight/2);
+    return [512,270,330].map((size,index)=>{
+      const tile=document.createElement('canvas');
+      tile.width=tile.height=size*2;
+      const ink=tile.getContext('2d');
+      ink.imageSmoothingQuality='high';
+      // Crop inside each panel so seams in the reference sheet never enter the game.
+      const sx=(index%2)*sw+8,sy=Math.floor(index/2)*sh+8;
+      for(const [right,bottom] of [[0,0],[1,0],[0,1],[1,1]]) {
+        ink.save();
+        ink.translate(right*size*2,bottom*size*2);
+        ink.scale(right?-1:1,bottom?-1:1);
+        ink.drawImage(cityMaterials,sx,sy,sw-16,sh-16,0,0,size,size);
+        ink.restore();
+      }
+      return tile;
+    });
+  }
+
+  function drawCitySurface(ink,zone,hasMaterials) {
+    const x=zone.width/2-69,y=zone.height/2-82,roadW=139,roadH=167;
+    const tiles=hasMaterials ? (cityTiles ??= makeCityTiles()).map(tile=>ink.createPattern(tile,'repeat')) : [];
+    ink.fillStyle=tiles[2] || '#29364e';
+    ink.fillRect(0,0,zone.width,zone.height);
+    function cross(style,sidewalk=0) {
+      ink.fillStyle=style;
+      ink.beginPath();
+      ink.rect(0,y-sidewalk,zone.width,roadH+sidewalk*2);
+      ink.rect(x-sidewalk,0,roadW+sidewalk*2,zone.height);
+      ink.fill();
+    }
+    cross('#101a2aa0',34);
+    cross(tiles[1] || '#3a485f',27);
+    cross('#78859e',3);
+    cross(tiles[0] || '#445471');
+
+    ink.fillStyle='#c0b491ac';
+    for(let left=25;left<zone.width;left+=111) {
+      if(left>x-115 && left<x+roadW+67) continue;
+      ink.fillRect(left,y+82,51,3);
+    }
+    for(let top=25;top<zone.height;top+=111) {
+      if(top>y-115 && top<y+roadH+67) continue;
+      ink.fillRect(x+68,top,3,51);
+    }
+    ink.fillStyle='#b3bac480';
+    for(let stripe=0;stripe<7;stripe++) {
+      const vert=x+11+stripe*18,horiz=y+13+stripe*23;
+      ink.fillRect(vert,y-58,9,25);
+      ink.fillRect(vert,y+roadH+33,9,25);
+      ink.fillRect(x-58,horiz,25,10);
+      ink.fillRect(x+roadW+33,horiz,25,10);
+    }
+  }
+
+  function drawStreetDetails(ink,zone) {
+    for(const [index,[x,y,w,h]] of zone.walls.entries()) {
+      const width=zone===district?65:88, side=index%2;
+      ink.drawImage(cityDetails,...detailCrops[2],x+(side?w-width*.65:-width*.3),y+h-15,width,width*.34);
+      ink.drawImage(cityDetails,...detailCrops[3],x+(side?-width*.4:w-width*.6),y+h-9,width*.9,width*.33);
+    }
   }
 
   function drawFloor(zone=map,previewWindow) {
     const entries=zone===district ? districtGates : gates;
-    const useBuildings = zone===arena && buildings.complete && buildings.naturalWidth>0;
-    if (paintedZone!==zone || paintedBuildings!==useBuildings) {
+    const isDistrict=zone===district;
+    const useBuildings = buildings.complete && buildings.naturalWidth>0;
+    const useDetails = cityDetails.complete && cityDetails.naturalWidth>0;
+    const surface=isDistrict ? bossPlaza : cityMaterials;
+    const useSurface=surface.complete && surface.naturalWidth>0;
+    if (paintedZone!==zone || paintedBuildings!==useBuildings || paintedSurface!==useSurface || paintedDetails!==useDetails) {
       paintedZone=zone;
       paintedBuildings=useBuildings;
+      paintedSurface=useSurface;
+      paintedDetails=useDetails;
       ground.width=zone.width; ground.height=zone.height;
       const ink=ground.getContext('2d');
       ink.imageSmoothingQuality='high';
-      const horizontal=zone.height/2-82, vertical=zone.width/2-69;
-      ink.fillStyle='#29364e'; ink.fillRect(0,0,zone.width,zone.height);
-      ink.fillStyle='#445471'; ink.fillRect(0,horizontal,zone.width,167);
-      ink.fillRect(vertical,0,139,zone.height);
-      ink.fillStyle='#9c967167';
-      for (let i=0;i<zone.width;i+=108) ink.fillRect(i,horizontal+82,49,4);
-      for (let i=0;i<zone.height;i+=105) if(i<horizontal-15||i>horizontal+165) ink.fillRect(vertical+68,i,4,46);
-      for(let i=0;i<500;i++) {
-        const x=(i*163+41)%zone.width, y=(i*307+91)%zone.height;
-        ink.fillStyle=i%3?'#ffffff07':'#1816235c';
-        ink.fillRect(x,y,5+(i%19),2+(i%4));
+      if(isDistrict) {
+        ink.fillStyle='#39435e';
+        ink.fillRect(0,0,zone.width,zone.height);
+        if(useSurface) ink.drawImage(bossPlaza,0,0,zone.width,zone.height);
+        else {
+          ink.strokeStyle='#aa73ab56'; ink.lineWidth=4; ink.setLineDash([19,8]);
+          ink.beginPath(); ink.arc(590,431,236,0,TAU); ink.stroke(); ink.setLineDash([]);
+        }
+      } else {
+        drawCitySurface(ink,zone,useSurface);
       }
-      for (let i=0;i<28;i++) {
-        const x=(i*241+41)%zone.width, y=(i*173+96)%zone.height;
-        ink.fillStyle='#222331'; ink.beginPath(); ink.ellipse(x,y,15+i%21,10,.3,0,Math.PI*2); ink.fill();
-        ink.strokeStyle='#252432'; ink.lineWidth=2; ink.beginPath();
-        ink.moveTo(x-38,y+8); ink.lineTo(x-16,y+4); ink.lineTo(x-7,y-14); ink.lineTo(x+27,y-24); ink.stroke();
+      if(useDetails) {
+        for (const [x,y] of entries) ink.drawImage(cityDetails,...detailCrops[1],x-58,y-70,116,84);
       }
-      for (const [index,[x,y]] of entries.entries()) drawStorefront(ink,x,y,index);
       for (const [index,wall] of zone.walls.entries()) {
         if (useBuildings) { drawBuilding(ink,wall,index); continue; }
         const [x,y,w,h]=wall;
@@ -335,15 +409,12 @@ const zombieApocalypse = (() => {
           }
         }
       }
-      if (zone===district) {
-        ink.strokeStyle='#aa73ab56'; ink.lineWidth=4; ink.setLineDash([19,8]);
-        ink.beginPath(); ink.arc(590,431,236,0,TAU); ink.stroke(); ink.setLineDash([]);
-      }
+      if(useDetails) drawStreetDetails(ink,zone);
       const moon=ink.createRadialGradient(zone.width*.68,zone.height*.36,25,zone.width*.68,zone.height*.36,490);
       moon.addColorStop(0,'#a1bde735'); moon.addColorStop(1,'#98ace100');
       ink.fillStyle=moon; ink.fillRect(0,0,zone.width,zone.height);
       const shade=ink.createRadialGradient(zone.width/2,zone.height/2,160,zone.width/2,zone.height/2,zone.width*.6);
-      shade.addColorStop(0,'#101a3200'); shade.addColorStop(1,'#11182ed1');
+      shade.addColorStop(0,'#101a3200'); shade.addColorStop(1,'#11182e8a');
       ink.fillStyle=shade; ink.fillRect(0,0,zone.width,zone.height);
     }
     ctx.drawImage(ground,0,0);
@@ -354,104 +425,75 @@ const zombieApocalypse = (() => {
       for (const patch of zone.grass) backyard.drawRough(patch,actors);
       ctx.restore();
     }
-    const lamps=zone===district ? [[400,304],[781,524],[494,727]] : [[606,598],[985,327],[1318,830],[826,828]];
-    lamps.forEach(([x,y],index)=>{
-      ctx.save();
-      const glint=Math.sin(time*2.3+index*18)*Math.sin(time*8.7+index*11);
-      const broken=index===1;
-      const intensity=broken ? 0 : glint<-.48 ? .22 : .7;
-      ctx.globalAlpha=intensity;
-      const light=ctx.createRadialGradient(x+13,y-17,3,x+13,y-17,72);
-      light.addColorStop(0,'#ffe1a882'); light.addColorStop(1,'#e4b87900');
-      ctx.fillStyle=light; ctx.fillRect(x-59,y-89,145,145);
-      ctx.globalAlpha=1;
+    const lamps=zone===district ? [[400,304],[781,524],[494,727]] : [[606,598],[1002,327],[1318,830],[826,828]];
+    lamps.forEach(([x,y],index)=>drawStreetlight(x,y,index,useDetails));
+    if(state==='menu') return;
+    const lit=previewWindow ?? (friendMatch.guest ? guestWindow : illuminatedWindow());
+    entries.forEach(([x,y],index)=>drawWindow(x,y,index===lit,useDetails));
+  }
+
+  function drawStreetlight(x,y,index,detailed) {
+    ctx.save();
+    const glint=Math.sin(time*2.3+index*18)*Math.sin(time*8.7+index*11);
+    const broken=index===1;
+    const intensity=broken ? 0 : glint<-.48 ? .26 : .73;
+    const light=ctx.createRadialGradient(x+11,y-26,3,x+11,y-26,76);
+    light.addColorStop(0,'#ffe4a898');
+    light.addColorStop(.47,'#f1ba5960');
+    light.addColorStop(1,'#e4b87900');
+    ctx.globalAlpha=intensity;
+    ctx.fillStyle=light;
+    ctx.fillRect(x-65,y-102,152,152);
+    ctx.globalAlpha=1;
+    if(detailed) {
+      if(broken) ctx.filter='brightness(.48) saturate(.42)';
+      ctx.drawImage(cityDetails,...detailCrops[0],x-6,y-53,22,64);
+    } else {
       ctx.strokeStyle='#252535'; ctx.lineWidth=4;
       ctx.beginPath(); ctx.moveTo(x,y+10); ctx.lineTo(x+5,y-24);
       ctx.lineTo(x+19,broken?y-8:y-23); ctx.stroke();
       ctx.fillStyle=intensity>.5?'#ffdf9b':'#8b776d'; ctx.fillRect(x+11,broken?y-8:y-22,9,4);
-      ctx.restore();
-    });
-    if(state==='menu') return;
-    const lit=previewWindow ?? (friendMatch.guest ? guestWindow : illuminatedWindow());
-    entries.forEach(([x,y],index)=>drawWindow(x,y,index===lit));
+    }
+    ctx.restore();
   }
 
-  function drawStorefront(ink,x,y,index) {
-    ink.save();
-    ink.translate(x,y);
-    ink.fillStyle='#151c2c99';
-    ink.beginPath();
-    ink.ellipse(4,1,59,22,0,0,TAU);
-    ink.fill();
-    ink.fillStyle='#38445c';
-    ink.beginPath();
-    ink.moveTo(-53,-5); ink.lineTo(-54,-39); ink.lineTo(-45,-44); ink.lineTo(-43,-53);
-    ink.lineTo(-25,-51); ink.lineTo(-20,-45); ink.lineTo(-8,-47); ink.lineTo(-7,-54);
-    ink.lineTo(11,-55); ink.lineTo(18,-46); ink.lineTo(35,-46); ink.lineTo(40,-39);
-    ink.lineTo(52,-40); ink.lineTo(54,-8); ink.lineTo(37,-2); ink.lineTo(-36,-2);
-    ink.closePath();
-    ink.fill();
-    ink.clip();
-    for(let row=0;row<6;row++){
-      for(let column=0;column<9;column++){
-        const left=column*13-63+(row%2)*6, top=row*8-53;
-        ink.fillStyle=['#515974','#414f69','#49546c','#3b455c'][(index+row*3+column)%4];
-        ink.fillRect(left,top,12,7);
-      }
-    }
-    ink.strokeStyle='#242b3d';
-    ink.lineWidth=1.5;
-    ink.beginPath();
-    ink.moveTo(-39,-51); ink.lineTo(-35,-38); ink.lineTo(-44,-29); ink.lineTo(-39,-20);
-    ink.moveTo(37,-45); ink.lineTo(35,-32); ink.lineTo(44,-22); ink.lineTo(42,-13);
-    ink.stroke();
-    ink.restore();
-    ink.save();
-    ink.translate(x,y);
-    for(const side of [-1,1]) {
-      for(let piece=0;piece<6;piece++){
-        const left=side*(34+piece*4),top=(piece*piece+index*3)%16;
-        ink.fillStyle=['#3f4b63','#555b71','#30394e'][piece%3];
-        ink.beginPath(); ink.moveTo(left,top); ink.lineTo(left+side*6,top-4);
-        ink.lineTo(left+side*11,top-1); ink.lineTo(left+side*8,top+5); ink.fill();
-      }
-    }
-    ink.restore();
-  }
-
-  function drawWindow(x,y,lit) {
+  function drawWindow(x,y,lit,detailed) {
+    if(detailed && !lit) return;
     ctx.save();
-    if (lit) {
-      const light=ctx.createRadialGradient(x,y-16,4,x,y-13,82);
-      light.addColorStop(0,'#fff1a8be'); light.addColorStop(1,'#e9964c00');
-      ctx.fillStyle=light; ctx.fillRect(x-82,y-95,164,164);
-      const spill=ctx.createLinearGradient(x,y-6,x,y+49);
-      spill.addColorStop(0,'#ffcf886e'); spill.addColorStop(1,'#e9964c00');
-      ctx.fillStyle=spill;
-      ctx.beginPath(); ctx.moveTo(x-22,y-6); ctx.lineTo(x+22,y-6);
-      ctx.lineTo(x+43,y+49); ctx.lineTo(x-43,y+49); ctx.closePath(); ctx.fill();
-    }
-    ctx.fillStyle='#394559';
-    ctx.beginPath();
-    ctx.moveTo(x-32,y+2); ctx.lineTo(x-30,y-31); ctx.lineTo(x-17,y-37); ctx.lineTo(x-4,y-31);
-    ctx.lineTo(x+11,y-38); ctx.lineTo(x+28,y-32); ctx.lineTo(x+32,y+2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle=lit?'#ffdd89':'#171f37';
-    ctx.fillRect(x-23,y-26,46,23);
     if(lit) {
-      ctx.fillStyle='#654b64b8';
+      const glow=ctx.createRadialGradient(x,y-17,4,x,y-14,82);
+      glow.addColorStop(0,'#ffce7e80'); glow.addColorStop(1,'#e9964c00');
+      ctx.fillStyle=glow;
+      ctx.fillRect(x-82,y-96,164,164);
+      const spill=ctx.createLinearGradient(x,y-4,x,y+54);
+      spill.addColorStop(0,'#ffcc7a78'); spill.addColorStop(1,'#e9964c00');
+      ctx.fillStyle=spill;
+      ctx.beginPath(); ctx.moveTo(x-21,y-4); ctx.lineTo(x+22,y-4);
+      ctx.lineTo(x+50,y+54); ctx.lineTo(x-50,y+54); ctx.closePath(); ctx.fill();
+    }
+    if(!detailed) {
+      ctx.fillStyle='#38445c';
+      ctx.fillRect(x-33,y-35,66,36);
+    }
+    ctx.beginPath();
+    ctx.moveTo(x-33,y-11); ctx.lineTo(x-33,y-20); ctx.lineTo(x-27,y-26); ctx.lineTo(x-23,y-24);
+    ctx.lineTo(x-18,y-27); ctx.lineTo(x+19,y-26); ctx.lineTo(x+24,y-23); ctx.lineTo(x+27,y-24);
+    ctx.lineTo(x+27,y-10); ctx.lineTo(x+21,y-8); ctx.lineTo(x+16,y-12); ctx.lineTo(x+10,y-8);
+    ctx.lineTo(x-15,y-9); ctx.lineTo(x-21,y-12); ctx.lineTo(x-26,y-10); ctx.closePath();
+    if(lit) {
+      const glass=ctx.createLinearGradient(x,y-27,x,y-8);
+      glass.addColorStop(0,'#fff3bc'); glass.addColorStop(1,'#eca455');
+      ctx.fillStyle=glass;
+    } else ctx.fillStyle='#131e33';
+    ctx.fill();
+    if(lit) {
+      ctx.clip();
+      ctx.fillStyle='#594263bc';
       ctx.beginPath();
-      ctx.ellipse(x+5,y-14,5,6,0,0,TAU);
-      ctx.ellipse(x+5,y-4,9,6,0,Math.PI,TAU);
+      ctx.ellipse(x+3,y-17,5,6,0,0,TAU);
+      ctx.ellipse(x+3,y-7,9,6,0,Math.PI,TAU);
       ctx.fill();
     }
-    ctx.fillStyle='#5d637d'; ctx.fillRect(x-29,y-3,58,4);
-    ctx.fillStyle='#374055';
-    ctx.beginPath(); ctx.moveTo(x-23,y-26); ctx.lineTo(x-9,y-26); ctx.lineTo(x-16,y-14);
-    ctx.lineTo(x-18,y-19); ctx.lineTo(x-23,y-12); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x+24,y-26); ctx.lineTo(x+24,y-13); ctx.lineTo(x+15,y-16);
-    ctx.lineTo(x+10,y-26); ctx.fill();
-    ctx.strokeStyle=lit?'#9b775d':'#414d65'; ctx.lineWidth=2;
-    ctx.beginPath(); ctx.moveTo(x-3,y-25); ctx.lineTo(x+1,y-16); ctx.lineTo(x-2,y-5); ctx.stroke();
     ctx.restore();
   }
 

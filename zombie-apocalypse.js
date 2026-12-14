@@ -354,7 +354,7 @@ const zombieApocalypse = (() => {
       for (const patch of zone.grass) backyard.drawRough(patch,actors);
       ctx.restore();
     }
-    const lamps=zone===district ? [[400,304],[781,524],[494,727]] : [[606,598],[985,327],[1318,758],[826,828]];
+    const lamps=zone===district ? [[400,304],[781,524],[494,727]] : [[606,598],[985,327],[1318,830],[826,828]];
     lamps.forEach(([x,y],index)=>{
       ctx.save();
       const glint=Math.sin(time*2.3+index*18)*Math.sin(time*8.7+index*11);

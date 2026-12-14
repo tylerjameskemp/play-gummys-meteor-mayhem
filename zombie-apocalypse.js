@@ -269,17 +269,16 @@ const zombieApocalypse = (() => {
   }
 
   function drawBuilding(ink,[x,y,w,h],index) {
-    ink.fillStyle = '#0b1526b5';
-    ink.beginPath();
-    ink.roundRect(x+6,y+12,w+12,h+14,14);
-    ink.fill();
-    const foundation = ink.createLinearGradient(x,y,x,y+h);
-    foundation.addColorStop(0,'#273247');
-    foundation.addColorStop(1,'#344055');
-    ink.fillStyle = foundation;
-    ink.beginPath();
-    ink.roundRect(x,y,w,h,6);
-    ink.fill();
+    // Keep the terrain visible through the gaps around the painted silhouette.
+    ink.save();
+    ink.translate(x+w*.52,y+h-4);
+    ink.scale(w*.54,Math.min(20,h*.16));
+    const shadow=ink.createRadialGradient(0,0,.32,0,0,1);
+    shadow.addColorStop(0,'#0b152680');
+    shadow.addColorStop(1,'#0b152600');
+    ink.fillStyle=shadow;
+    ink.fillRect(-1,-1,2,2);
+    ink.restore();
     const overhang=Math.min(36,h*.22);
     ink.drawImage(buildings,...buildingCrops[buildingOrder[index]],x-3,y-overhang,w+6,h+overhang+4);
   }

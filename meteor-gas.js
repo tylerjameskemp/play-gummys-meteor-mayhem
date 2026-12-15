@@ -84,6 +84,24 @@ const meteorGas = (() => {
     if (actor.hp <= 0 && kind) rise(actor,kind);
   }
 
+  function wander(zombie, dt) {
+    if (!(zombie.wanderUntil > time)) {
+      zombie.wanderUntil = time + rand(1.1, 2.8);
+      zombie.wanderHeading = zombie.angle + rand(-1.6, 1.6);
+      zombie.wanderSpeed = rand(36, 58);
+    }
+    const beat = time * 5 + zombie.brawlId;
+    zombie.angle = zombie.wanderHeading + .16 * Math.sin(beat);
+    const step = zombie.wanderSpeed * dt * (1 + .25 * Math.cos(beat * 2));
+    const {x, y} = zombie;
+    move(zombie, Math.cos(zombie.angle) * step, Math.sin(zombie.angle) * step);
+    if (Math.hypot(zombie.x - x, zombie.y - y) < step * .5) {
+      // Turn away from buildings and city limits instead of walking in place.
+      zombie.wanderHeading = zombie.angle + Math.PI + rand(-.7, .7);
+      zombie.wanderUntil = time + rand(1, 2);
+    }
+  }
+
   function chase(zombie, fighters, dt) {
     zombie.hit = Math.max(0,zombie.hit-dt);
     if (time<zombie.riseUntil || zombie.stun>0) {
@@ -100,7 +118,11 @@ const meteorGas = (() => {
         gap = distance;
       }
     }
-    if (!target) return;
+    if (!target) {
+      if (map === zombieApocalypse.arena || map === christmasVillage.arena) wander(zombie, dt);
+      return;
+    }
+    zombie.wanderUntil = 0;
     if (gap>meleeReach || !clearArenaPath(zombie,target,4)) {
       arenaOverview.approachPing(zombie,target,meleeReach-6,zombieSpeed,dt);
       return;

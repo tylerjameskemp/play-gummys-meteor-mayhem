@@ -1,0 +1,26 @@
+#snowMenu{position:absolute;z-index:300;inset:0;overflow:auto;background:linear-gradient(#081946bb,#102053e8),url('christmas-art/village.png') center/cover;color:white;padding:clamp(12px,3vw,40px);text-align:center}
+#snowMenu h1,#snowMenu h2,#snowMenu button,#snowOpen{font:clamp(19px,2vw,28px)/1.15 Impact,system-ui;letter-spacing:.035em;text-transform:uppercase;margin:6px 0}
+#snowMenu h1,#snowMenu h2{transform:none;letter-spacing:.02em}#snowMenu h1{margin-top:14px;font-size:clamp(34px,5vw,62px);color:#fff5cc;text-shadow:0 5px #741e37}
+#snowMenu button,#snowOpen{padding:10px 13px;color:#261933;background:#ffcf56;border:3px solid #151430;border-radius:14px;box-shadow:inset 0 -4px #d87a32;font-size:17px}
+#snowMenu button:disabled{filter:grayscale(1);cursor:default}
+#snowMenu button:hover:enabled,#snowOpen:hover{filter:brightness(1.12)}
+#snowOpen{background:#b22146;color:white;box-shadow:inset 0 -4px #791e43;position:relative;justify-content:center;font-size:clamp(14px,1.5vw,18px);padding:7px 4px;line-height:1.1}
+#snowMenu .cards{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:14px;max-width:1120px;margin:18px auto}
+#snowMenu article{background:#9c1637;border:3px solid #ffce74;border-radius:24px;padding:12px;overflow:hidden;display:flex;flex-direction:column;gap:6px}
+#snowMenu article:nth-child(2){background:#096254}#snowMenu article:last-child{background:#192855;text-align:left;padding:18px}
+#snowMenu .portrait{aspect-ratio:1/1.06;border-radius:14px;background:url('christmas-art/skins.png') left top/200% auto}
+#snowMenu article:nth-child(2) .portrait{background-position:right top}
+#snowMenu .try{background:#fffae5;box-shadow:inset 0 -4px #efbf93}
+#snowMenu .pay{background:#8bf0c2;box-shadow:inset 0 -4px #33b389}
+#snowMenu .quest{margin:auto 0;padding:9px 0;font-weight:bold}
+#snowMenu progress{width:100%;accent-color:#65eeba;height:17px;display:block;margin-top:5px}
+#snowMenu .quest b{color:#ffdc6f;float:right}
+#snowMenu img{width:34px;vertical-align:middle;border-radius:50%}
+#snowMenu p{margin:8px auto;font-weight:bold}
+@media(max-width:760px){#snowMenu .cards{grid-template-columns:1fr 1fr}#snowMenu article:last-child{grid-column:1/-1}#snowMenu article{padding:6px}#snowMenu button{font-size:14px;padding:10px 4px}#snowMenu .cards{gap:6px}}
+#snowMenu[hidden],#snowOpen[hidden],#snowShop[hidden]{display:none!important}
+#snowMenu {position:fixed;overscroll-behavior:contain}
+#snowShop {display:block;margin:0 auto 20px;padding:12px 24px;background:#a92144;color:white;border:2px solid #ffdf80;border-radius:15px;font-weight:900}
+#snowMenu #playVillage {background:#7bffd6;box-shadow:inset 0 -4px #269f85}
+#snowMenu #toLobby {position:absolute;top:8px;left:10px;font:900 15px system-ui}
+@media(max-width:680px){#snowMenu{padding-top:60px}#snowOpen{grid-column:1/-1;font-size:14px}}

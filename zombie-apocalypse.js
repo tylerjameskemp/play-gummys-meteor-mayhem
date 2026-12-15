@@ -27,7 +27,8 @@ const zombieApocalypse = (() => {
   const firstHordeDay = Date.UTC(2026,11,19);
   const easternDate = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'numeric',day:'numeric'});
   const calendarLabel = new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'});
-  const gates = [[70,100],[920,95],[1760,108],[69,715],[1765,715],[77,1304],[920,1340],[1757,1308]];
+  const cityGates = [[70,100],[920,95],[1760,108],[69,715],[1765,715],[77,1304],[920,1340],[1757,1308]];
+  let gates = cityGates;
   const districtGates = [[115,105],[590,67],[1075,108],[71,433],[1106,433],[127,747],[590,790],[1050,747]];
   const survivorSpawns = [[934,670],[920,740],[1016,704],[857,688],[812,737],[744,701],
     [1090,675],[1153,722],[982,780],[868,779]];
@@ -101,6 +102,9 @@ const zombieApocalypse = (() => {
     hud.hidden = !enabled;
     withPartners = enabled && usePartners;
     if (!enabled) return;
+    const village = !horde && !friendMatch.active && window.christmasEvent?.inVillage();
+    if (village) map = christmasVillage.arena;
+    gates = village ? christmasVillage.gates : cityGates;
     rules=horde ? hordeRules : apocalypseRules;
     if (withPartners && !friendMatch.guest) enemies.push(...rollPartners(rules.squadSize-1-enemies.length));
     meteorGas.receive(null,[]);
@@ -112,7 +116,7 @@ const zombieApocalypse = (() => {
     outcome = boss = null;
     document.querySelector('.remaining').classList.add('hidden');
     for (const fighter of [player,...enemies]) fighter.lives=startingLives;
-    placeSquad(survivorSpawns);
+    placeSquad(village ? christmasVillage.spawns : survivorSpawns);
     camera.x=player.x; camera.y=player.y; camera.snap=true;
     renderHud();
   }
@@ -428,6 +432,10 @@ const zombieApocalypse = (() => {
   }
 
   function drawFloor(zone=map,previewWindow) {
+    if (zone === christmasVillage.arena) {
+      ctx.drawImage(window.christmasEvent.snow,0,0,zone.width,zone.height);
+      return;
+    }
     const entries=zone===district ? districtGates : gates;
     const isDistrict=zone===district;
     const useBuildings = buildings.complete && buildings.naturalWidth>0;

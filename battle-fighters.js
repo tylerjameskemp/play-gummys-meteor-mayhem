@@ -1,11 +1,8 @@
 'use strict';
 
 const battleFighters = (() => {
-  const gamer = new Image();
-  gamer.src = 'arcade-art/gamer.png';
-
-  const patch = new Image();
-  patch.src = 'icons/candy-goggles-pixel.png';
+  const gamer = load('arcade-art/gamer.png');
+  const patch = load('icons/candy-goggles-pixel.png');
   let patchedGamer;
   // Cap and earcup centers in each 192px animation cell, in row-major order.
   const gearCenters = [
@@ -45,7 +42,9 @@ const battleFighters = (() => {
 
   function load(path) {
     const image = new Image();
-    image.src = path;
+    // File URLs have opaque origins. Embedded PNGs let the same skin and eye
+    // masks run offline without giving the whole fighter a green overlay.
+    image.src = window.localFighterImages?.[path.split('?')[0]] ?? path;
     return image;
   }
 
@@ -82,6 +81,11 @@ const battleFighters = (() => {
   const tankVehicle = {vehicle:true, image:load('fighter-art/tanky.png')};
 
   function appearance(actor, kind, isPlayer) {
+    const skin = isPlayer && window.christmasEvent?.skin(kind);
+    if (skin && (kind !== 'tank' || tankMode)) {
+      if (kind === 'tank') skin.roll(actor.walkPhase || 0);
+      return skin;
+    }
     let art = roster[kind];
     if (!actor.zombie) {
       if (kind==='agent' && actor.jawbreakers>0) art=agentBazooka;

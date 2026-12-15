@@ -146,15 +146,82 @@ function refreshLunchbox() {
   for (const button of boxTierButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.boxTier === selectedBox));
   }
-  $('#openBox').textContent = selectedBox === 'common' && progress.freeBoxes > 0
-    ? 'OPEN FREE LUNCHBOX · ' + progress.freeBoxes + ' LEFT'
-    : 'OPEN LUNCHBOX · ' + box.price + ' TROPHIES';
+  const free = selectedBox === 'common' && progress.freeBoxes > 0;
+  const missing = box.price - progress.trophies;
+  $('#boxFunds').textContent = free ? progress.freeBoxes + ' free left' :
+    missing > 0 ? 'Earn ' + missing + ' more ' + (missing === 1 ? 'trophy.' : 'trophies.') : 'Ready to open!';
+  $('#openBox').textContent = free ? 'Open free lunchbox' : 'Open · ' + box.price + ' trophies';
+  $('[data-box-tier="common"]').textContent = progress.freeBoxes ? 'Common · FREE' : 'Common 🏆 ' + lunchboxes.common.price;
+  $('[data-box-tier="common"]').setAttribute('aria-label', 'Common lunchbox, ' +
+    (progress.freeBoxes ? 'free' : lunchboxes.common.price + ' trophies'));
+  $('#openBox').disabled = !free && missing > 0;
+}
+
+const currencyBoxPrice = 36;
+const currencyOdds = [50, 35, 15];
+const currencyBoxes = {
+  coins: {name:'Coin Box', amounts:[100, 200, 300]},
+  gems: {name:'Gem Box', amounts:[10, 20, 30]}
+};
+
+function currencyPrize(key, roll) {
+  let cutoff = 0;
+  for (const [index, chance] of currencyOdds.entries()) {
+    cutoff += chance;
+    if (roll < cutoff / 100) return currencyBoxes[key].amounts[index];
+  }
+}
+
+for (const [key, box] of Object.entries(currencyBoxes)) {
+  const card = $('#currencyOffer').content.firstElementChild.cloneNode(true);
+  card.dataset.tier = key;
+  card.querySelector('h3').textContent = box.name;
+  box.amounts.forEach((amount, i) => {
+    const item = document.createElement('li');
+    const odds = document.createElement('strong');
+    odds.textContent = currencyOdds[i] + '%';
+    item.append(odds, amount + ' ' + key);
+    card.querySelector('ul').append(item);
+  });
+  box.status = card.querySelector('small');
+  box.button = card.querySelector('button');
+  box.button.textContent = 'Open · ' + currencyBoxPrice + ' trophies';
+  box.button.setAttribute('aria-label', 'Open ' + box.name + ' for ' + currencyBoxPrice + ' trophies');
+  box.button.onclick = () => {
+    if (rewardShowing || progress.trophies < currencyBoxPrice) return;
+    const amount = currencyPrize(key, Math.random());
+    progress.trophies -= currencyBoxPrice;
+    progress[key] += amount;
+    if (!saveProgress()) {
+      progress.trophies += currencyBoxPrice;
+      progress[key] -= amount;
+      box.status.textContent = 'Couldn’t save. You still have your trophies.';
+      return;
+    }
+    refreshShop();
+    showBoxScene(amount + ' ' + key + '!', key, null, key.slice(0,-1));
+  };
+  $('#currencyBoxes').append(card);
+}
+
+function refreshCurrencyBoxes() {
+  const missing = currencyBoxPrice - progress.trophies;
+  for (const box of Object.values(currencyBoxes)) {
+    box.button.disabled = missing > 0;
+    box.status.textContent = missing > 0
+      ? 'Earn ' + missing + ' more ' + (missing === 1 ? 'trophy.' : 'trophies.')
+      : 'Ready to open!';
+  }
 }
 
 const CHARACTER_PACK_PRICE = 108;
 let rewardShowing = false;
 function refreshCharacterPack() {
-  const available = HERO_TYPES.some(h => !progress.unlocked.includes(h));
+  const owned = HERO_TYPES.filter(h => progress.unlocked.includes(h)).length;
+  const available = owned < HERO_TYPES.length;
+  $('#collectionCount').textContent = owned + ' / ' + HERO_TYPES.length + ' heroes collected';
+  $('#collectionBar').max = HERO_TYPES.length;
+  $('#collectionBar').value = owned;
   const missing = Math.max(0, CHARACTER_PACK_PRICE - progress.trophies);
   $('#buyCharacterPack').disabled = !available || missing > 0;
   $('#packAvailability').textContent = !available ? 'You own every hero!' :
@@ -259,18 +326,28 @@ if (lobbyPortrait.src!==portraitUrl) lobbyPortrait.src = portraitUrl;
 $('#lobbyHero').textContent = chosen?.textContent || heroName;
 $('#lobbyHeroLevel').textContent = 'Level '+(progress.levels[hero]||1);
 $('#shopHero').textContent=heroName+' · LVL '+(progress.levels[hero]||1);
-$('#selectedHeroName').textContent=heroName;$('#selectedHeroRarity').textContent=HERO_RARITY[hero].toUpperCase()+' · LEVEL '+(progress.levels[hero]||1);$('#setupHero').textContent=heroName;$('#heroesCount').textContent=progress.unlocked.filter(h=>HERO_TYPES.includes(h)).length+' / '+HERO_TYPES.length+' UNLOCKED';$('#heroesTrophies').textContent='🏆 '+progress.trophies;$('#shopFreeBoxes').textContent=progress.freeBoxes;if(message)$('#shopMessage').textContent=message;$('#walletTrophies').textContent=progress.trophies;
+$('#selectedHeroName').textContent=heroName;$('#selectedHeroRarity').textContent=HERO_RARITY[hero].toUpperCase()+' · LEVEL '+(progress.levels[hero]||1);$('#setupHero').textContent=heroName;$('#heroesCount').textContent=progress.unlocked.filter(h=>HERO_TYPES.includes(h)).length+' / '+HERO_TYPES.length+' UNLOCKED';$('#heroesTrophies').textContent='🏆 '+progress.trophies;$('#walletTrophies').textContent=progress.trophies;
 $('#walletCoins').textContent=progress.coins;
 $('#walletGems').textContent=progress.gems;
-$('#walletBoxes').textContent=progress.freeBoxes;
-$('#walletLevel').textContent=progress.levels[hero]||1;
-document.querySelectorAll('[data-hero]').forEach(b=>{let h=b.dataset.hero,unlocked=progress.unlocked.includes(h);b.disabled=false;b.classList.toggle('locked',!unlocked);b.setAttribute('aria-label',b.querySelector('strong').textContent+(unlocked?', unlocked':', locked')+', view stats');b.classList.toggle('active',h===hero);let tag=b.querySelector('.rarity');if(!tag){tag=document.createElement('small');tag.className='rarity';b.appendChild(tag)}b.dataset.rarity=HERO_RARITY[h];tag.textContent=HERO_RARITY[h]+' · '+(unlocked?'LEVEL '+(progress.levels[h]||1):'LOCKED')});refreshLunchbox();refreshCharacterPack();refreshTrioPacks();
+
+
+document.querySelectorAll('[data-hero]').forEach(b=>{let h=b.dataset.hero,unlocked=progress.unlocked.includes(h);b.disabled=false;b.classList.toggle('locked',!unlocked);b.setAttribute('aria-label',b.querySelector('strong').textContent+(unlocked?', unlocked':', locked')+', view stats');b.classList.toggle('active',h===hero);let tag=b.querySelector('.rarity');if(!tag){tag=document.createElement('small');tag.className='rarity';b.appendChild(tag)}b.dataset.rarity=HERO_RARITY[h];tag.textContent=HERO_RARITY[h]+' · '+(unlocked?'LEVEL '+(progress.levels[h]||1):'LOCKED')});refreshLunchbox();refreshCurrencyBoxes();refreshCharacterPack();refreshTrioPacks();
 const capped=hero==='vampire', atMax=(progress.levels[hero]||1)>=10;
-$('#upgradeCoin').disabled=$('#upgradeGem').disabled=capped;
-$('#upgradeCoin').dataset.currency=capped||atMax?'':'coin';
-$('#upgradeGem').dataset.currency=capped||atMax?'':'gem';
-$('#upgradeCoin').textContent=capped?'150 HP LIMIT':atMax?'MAX LEVEL':'UPGRADE · 50 COINS';
-$('#upgradeGem').textContent=capped?'150 HP LIMIT':atMax?'MAX LEVEL':'UPGRADE · 5 GEMS';
+const level = progress.levels[hero] || 1;
+const maxed = capped || atMax;
+$('#healthPreview').textContent = heroHealth(hero) + ' HP' + (maxed ? ' · MAX' : ' → ' + heroHealth(hero,level+1) + ' HP');
+$('#levelTrack').style.setProperty('--level', (capped ? 10 : level) * 10 + '%');
+$('#shopMessage').textContent = message || (maxed ? 'Maximum health reached' :
+  progress.coins < upgradeCosts.coins && progress.gems < upgradeCosts.gems ?
+    'Need ' + (upgradeCosts.coins-progress.coins) + ' more coins or ' + (upgradeCosts.gems-progress.gems) + ' more ' + (upgradeCosts.gems-progress.gems === 1 ? 'gem.' : 'gems.') : 'Choose how to pay for +10 HP');
+for (const [id, currency] of [['#upgradeCoin','coins'],['#upgradeGem','gems']]) {
+  const button = $(id);
+  button.disabled = maxed || progress[currency] < upgradeCosts[currency];
+  button.dataset.currency = currency.slice(0,-1);
+  button.textContent = upgradeCosts[currency] + ' ' + currency;
+  button.setAttribute('aria-label', 'Upgrade for ' + button.textContent);
+}
+$('.upgrade-buttons').hidden = maxed;
 }
 let viewedHero = 'gummy';
 const upgradeCosts = {coins: 50, gems: 5};
@@ -403,11 +480,12 @@ $('#promoMessage').textContent='That code is not recognized. Check it and try ag
   const scene = $('#boxScene'), button = $('#boxContinue'), pack = tier === 'pack';
   rewardShowing = true;
   scene.dataset.tier = tier;
-  $('#boxRevealTier').textContent = pack ? 'CHARACTER PACK' : lunchboxes[tier].name.toUpperCase()+' LUNCHBOX';
+  const specialBox = currencyBoxes[tier];
+  $('#boxRevealTier').textContent = specialBox ? specialBox.name.toUpperCase() : pack ? 'CHARACTER PACK' : lunchboxes[tier].name.toUpperCase()+' LUNCHBOX';
   scene.classList.toggle('hero-reward', Boolean(newHero));
   if (newHero) $('#packRewardPortrait').src = rosterPortraitUrl(newHero);
   scene.classList.remove('opened');
-  $('#boxSubtitle').textContent = pack ? 'OPENING YOUR PACK...' : 'OPENING YOUR LUNCHBOX...';
+  $('#boxSubtitle').textContent = specialBox ? 'OPENING YOUR ' + specialBox.name.toUpperCase() + '...' : pack ? 'OPENING YOUR PACK...' : 'OPENING YOUR LUNCHBOX...';
   $('#boxReward').textContent = '';
   $('#boxReward').dataset.currency = '';
   button.classList.add('hidden');
@@ -422,10 +500,11 @@ $('#promoMessage').textContent='That code is not recognized. Check it and try ag
   },1200);
 }
 $('#boxContinue').onclick = () => {
-  const pack = $('#boxScene').dataset.tier === 'pack';
+  const tier = $('#boxScene').dataset.tier;
   show('#boxScene',false);
   rewardShowing = false;
-  (pack && !$('#buyCharacterPack').disabled ? $('#buyCharacterPack') : $('#openBox')).focus();
+  const action = currencyBoxes[tier]?.button ?? (tier === 'pack' ? $('#buyCharacterPack') : $('#openBox'));
+  (action.disabled ? action.closest('.offer-card') : action).focus({preventScroll:true});
 };
 const GAMER_CONTROL_SECONDS = 30;
 const gamerControls = new Set();
@@ -632,7 +711,22 @@ function takeDamage(actor, amount, attacker, side = attacker ? sideOf(attacker) 
   if (actor.boss && (actor.shielded || time>=actor.openUntil)) return;
   if (actor.hp<=0 || zenSensei.invulnerable(actor) || ((teamBattle.active || zombieApocalypse.active()) && (actor.spawnUntil>time || (attacker && side===sideOf(actor))))) return;
   actor.hp -= !gas && actor.shieldUntil > time ? amount * .5 : amount;
+  if (actor.hp <= 0 && attacker === player && actor !== player) {
+    if (actor.zombie) window.christmasEvent?.step(2);
+    else if (enemies.includes(actor)) window.christmasEvent?.step(1);
+  }
+  if (amount > 0 && (actor === player || friendMatch.isGuestActor(actor))) {
+    actor.nextHealAt = time + 5;
+  }
   if (teamBattle.active && actor.hp <= 0) teamBattle.knockout(actor,attacker,side);
+}
+
+function regenerateHealth(actor) {
+  if (actor.hp <= 0 || actor.hp >= actor.max || actor.nextHealAt == null) return;
+  if (time >= actor.nextHealAt) {
+    actor.hp = Math.min(actor.max, actor.hp + 1);
+    actor.nextHealAt += .1;
+  }
 }
 function showTankTimers() {
   const rapid = Math.max(0,(player.rapidUntil ?? 0)-time);
@@ -788,7 +882,10 @@ if(hero==='tank')showTankTimers();if(hero==='gamer')$('#specialText').textConten
 $('#grenade').disabled=player.hp<=0;
 if(player.hp<=0)$('#tip').textContent='Watching your team';
 $('#grenade').style.opacity=player.hp>0&&cooldown<=0&&!player.jawbreakers&&(hero!=='pizzeria'||prizePile.remaining(player)>0)?'1':'.45'}
-function finish(win,trophies=12){candyCommander.stopVoice();prizePile.cancel();if(state!=='playing')return;if(win){progress.trophies+=trophies;saveProgress();refreshShop()}state='result';show('#hud',false);show('#result',true);$('#resultLabel').textContent=win?'THE DUST HAS SETTLED':'THE TOWN GOT YOU';$('#resultTitle').innerHTML=win?'SWEET<br>VICTORY!':'SUGAR<br>CRASH!';$('#resultDesc').textContent=win?'You earned '+trophies+' trophies! Spend them on a lunchbox in the shop.':'The candy soldier fought bravely. Pick yourself up and give it another shot.'}
+function finish(win,trophies=12){candyCommander.stopVoice();prizePile.cancel();if(state!=='playing')return;
+window.christmasEvent?.step(0);
+if(win && zombieApocalypse.active() && !zombieApocalypse.hordeActive()) window.christmasEvent?.step(3);
+if(win){progress.trophies+=trophies;saveProgress();refreshShop()}state='result';show('#hud',false);show('#result',true);$('#resultLabel').textContent=win?'THE DUST HAS SETTLED':'THE TOWN GOT YOU';$('#resultTitle').innerHTML=win?'SWEET<br>VICTORY!':'SUGAR<br>CRASH!';$('#resultDesc').textContent=win?'You earned '+trophies+' trophies! Spend them on a lunchbox in the shop.':'The candy soldier fought bravely. Pick yourself up and give it another shot.'}
 function canAttackPing(actor,target,range) {
   return sideOf(actor)!==sideOf(target) && dist(actor,target)<range && clearArenaPath(actor,target);
 }
@@ -894,7 +991,15 @@ if (b.control && !allies.includes(t)) {
 } else takeDamage(t,b.damage,b.credit || b.shooter?.owner || b.shooter,b.side);t.hit=.12;b.life=0;if(b.catShot){shake=6;sound('defeat');for(let k=0;k<16;k++)particles.push({x:b.x,y:b.y,vx:rand(-150,150),vy:rand(-150,150),life:.5,max:.5,color:k%2?'#ffcf64':'#ff7755',r:rand(3,8)})}for(let j=0;j<5;j++)particles.push({x:b.x,y:b.y,vx:rand(-100,100),vy:rand(-100,100),life:.35,max:.35,color:b.color,r:rand(2,5)});break}}}b.life-=dt}bullets=bullets.filter(b=>b.life>0);
 updateGrenades(dt,combatants);
 bomber.update();
-for(const p of puddles){p.t-=dt;for(const t of opponents(p.side))if(dist(t,p)<p.r+t.r)takeDamage(t,2*dt,p.owner,p.side)}puddles=puddles.filter(p=>p.t>0);if(!zombieApocalypse.active())meteorGas.update(dt);allies=allies.filter(a=>a.hp>0);let defeated=enemies.filter(e=>e.hp<=0);if(!teamBattle.active && !zombieApocalypse.active() && defeated.length){sound('defeat');for(const e of defeated)leaveCandyRemains(e)}if(!teamBattle.active && !zombieApocalypse.active())enemies=enemies.filter(e=>e.hp>0);advanceCandyRemains(dt);for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);shake=Math.max(0,shake-dt*20);if(teamBattle.active){teamBattle.resolveFrame();updateHud();return}if(zombieApocalypse.active()){zombieApocalypse.update(dt);updateHud();return}updateHud();
+for(const p of puddles){p.t-=dt;for(const t of opponents(p.side))if(dist(t,p)<p.r+t.r)takeDamage(t,2*dt,p.owner,p.side)}puddles=puddles.filter(p=>p.t>0);if(!zombieApocalypse.active())meteorGas.update(dt);allies=allies.filter(a=>a.hp>0);let defeated=enemies.filter(e=>e.hp<=0);if(!teamBattle.active && !zombieApocalypse.active() && defeated.length){sound('defeat');for(const e of defeated)leaveCandyRemains(e)}if(!teamBattle.active && !zombieApocalypse.active())enemies=enemies.filter(e=>e.hp>0);advanceCandyRemains(dt);for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);shake=Math.max(0,shake-dt*20);
+if(teamBattle.active) teamBattle.resolveFrame();
+else if(zombieApocalypse.active()) zombieApocalypse.update(dt);
+regenerateHealth(player);
+if (friendMatch.active) {
+  for (const actor of enemies) if (friendMatch.isGuestActor(actor)) regenerateHealth(actor);
+}
+updateHud();
+if(teamBattle.active || zombieApocalypse.active()) return;
 if(player.hp<=0){
   if(!arenaOverview.watching){leaveCandyRemains(player);sound('defeat');arenaOverview.watch()}
   if(enemies.length<=1)finish(false);
@@ -1172,7 +1277,7 @@ $('#grenade').addEventListener('pointerdown',event=>{
   }
   grenade();
 });
-function togglePause(){if(state==='playing'){candyCommander.stopVoice();prizePile.cancel();resetTouchPads();state='paused';show('#paused',true);show('#hud',false)}else if(state==='paused'){state='playing';show('#paused',false);show('#hud',true)}}$('#pause').onclick=togglePause;$('#resume').onclick=togglePause;function menu(reason){arenaOverview.reset();const online=friendMatch.active;friendMatch.leave(typeof reason==='string'?reason:undefined);if(heroBeforeTrial!==null){hero=heroBeforeTrial;heroBeforeTrial=null;refreshShop()}state='menu';show('#lobby',online);show('#hud',false);show('#paused',false);show('#result',false);show('#menu',!online);refreshBattleOptions()}function openSetup(section){state='menu';show('#lobby',false);show('#menu',true);refreshShop();refreshBattleOptions();if(section){let target=$(section);if(target&&target.scrollIntoView)target.scrollIntoView({block:'center'})}}function openHeroes(fromSetup){show('#lobby',false);show('#menu',false);show('#shopScreen',false);show('#heroesScreen',true);refreshShop();$('#heroesScreen').dataset.fromSetup=fromSetup?'yes':'no'}$('#lobbyHeroes').onclick=()=>openHeroes(false);$('#setupChangeHero').onclick=()=>openHeroes(true);$('#heroesBack').onclick=()=>{show('#heroesScreen',false);if($('#heroesScreen').dataset.fromSetup==='yes')openSetup();else{show('#lobby',true);refreshShop();$('#lobbyHeroes').focus()}};$('#heroBattle').onclick=()=>{show('#heroesScreen',false);openSetup('#maps')};$('#heroesShop').onclick=()=>{show('#heroesScreen',false);$('#lobbyShop').onclick()};$('#lobbyShop').onclick=()=>{show('#lobby',false);show('#menu',false);show('#shopScreen',true);refreshShop()};$('#shopBack').onclick=()=>{show('#shopScreen',false);show('#lobby',true);refreshShop();$('#lobbyShop').focus()};$('#lobbyArena').onclick=()=>openSetup('#battleMode');
+function togglePause(){if(state==='playing'){candyCommander.stopVoice();prizePile.cancel();resetTouchPads();state='paused';show('#paused',true);show('#hud',false)}else if(state==='paused'){state='playing';show('#paused',false);show('#hud',true)}}$('#pause').onclick=togglePause;$('#resume').onclick=togglePause;function menu(reason){window.christmasEvent?.leave();arenaOverview.reset();const online=friendMatch.active;friendMatch.leave(typeof reason==='string'?reason:undefined);if(heroBeforeTrial!==null){hero=heroBeforeTrial;heroBeforeTrial=null;refreshShop()}state='menu';show('#lobby',online);show('#hud',false);show('#paused',false);show('#result',false);show('#menu',!online);refreshBattleOptions()}function openSetup(section){state='menu';show('#lobby',false);show('#menu',true);refreshShop();refreshBattleOptions();if(section){let target=$(section);if(target&&target.scrollIntoView)target.scrollIntoView({block:'center'})}}function openHeroes(fromSetup){show('#lobby',false);show('#menu',false);show('#shopScreen',false);show('#heroesScreen',true);refreshShop();$('#heroesScreen').dataset.fromSetup=fromSetup?'yes':'no'}$('#lobbyHeroes').onclick=()=>openHeroes(false);$('#setupChangeHero').onclick=()=>openHeroes(true);$('#heroesBack').onclick=()=>{show('#heroesScreen',false);if($('#heroesScreen').dataset.fromSetup==='yes')openSetup();else{show('#lobby',true);refreshShop();$('#lobbyHeroes').focus()}};$('#heroBattle').onclick=()=>{show('#heroesScreen',false);openSetup('#maps')};$('#heroesShop').onclick=()=>{show('#heroesScreen',false);$('#lobbyShop').onclick()};$('#lobbyShop').onclick=()=>{show('#lobby',false);show('#menu',false);show('#shopScreen',true);refreshShop();$('.shop-scroll').scrollTop=0};$('#shopBack').onclick=()=>{show('#shopScreen',false);show('#lobby',true);refreshShop();$('#lobbyShop').focus()};$('#lobbyArena').onclick=()=>openSetup('#battleMode');
 $('#lobbyFighter').onclick=()=>{openHeroes(false);showHeroDetail(hero);};
 $('#lobbyPlay').onclick=()=>openSetup();$('#lobbyBack').onclick=()=>{show('#menu',false);show('#lobby',true);refreshShop()};$('#quit').onclick=menu;$('#back').onclick=menu;function startHeroTrial(mapIndex, trialHero) {
   if(state!=='menu' || selected!==mapIndex)return;
@@ -1189,3 +1294,11 @@ $('#chooseZombieApocalypse').onclick=()=>{hordeSelected=false;refreshBattleOptio
 $('#chooseZombieHorde').onclick=()=>{hordeSelected=zombieApocalypse.hordeSchedule().live;refreshBattleOptions();};
 setInterval(()=>{if(state==='menu' && lobbyModePicker.value==='zombies')refreshBattleOptions();},15000);
 selectMap(0);
+
+for (const shortcut of document.querySelectorAll('[data-shelf]')) {
+  shortcut.onclick = () => {
+    const shelf = document.getElementById(shortcut.dataset.shelf);
+    shelf.scrollIntoView({block:'start'});
+    (shelf.id === 'shopCodes' ? $('#promoInput') : shelf).focus({preventScroll:true});
+  };
+}

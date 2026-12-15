@@ -122,12 +122,24 @@
   .lobby :is(.lobby-nav button, .lobby-play, .lobby-mode):hover { filter: brightness(1.13); }
   .lobby-fighter:hover { border-color: #ffe7a7; }
 }
-/* The same evening palette runs through the clubhouse, shop and arena picker. */
+/* Original blue arcade theme, limited to the two Heroes screens. */
 .heroes-screen, .hero-detail {
-  background: radial-gradient(ellipse at 50% 5%, #654165, transparent 70%), #231a37;
+  --ink: #141534;
+  --panel: #20306f;
+  background-color: #2546ad;
+  background-image: radial-gradient(ellipse at 25% 48%, #3ec6e6aa, transparent 55%),
+    repeating-conic-gradient(from 8deg at 25% 48%, #fff1 0deg 9deg, transparent 10deg 23deg),
+    linear-gradient(120deg, #3872d2, #393b9f);
 }
-.heroes-screen-glow, .hero-detail-shade { background: none; pointer-events: none; }
-.heroes-header, .hero-detail-header, .shop-header {
+.heroes-screen-glow, .hero-detail-shade {
+  pointer-events: none;
+  background: radial-gradient(circle, #0c1e621a 1px, transparent 2px) 0 0 / 9px 9px;
+}
+.heroes-header, .hero-detail-header {
+  background: #1e2358;
+  border-bottom: 2px solid var(--ink);
+}
+.shop-header {
   background: #261b3b;
   border-bottom: 2px solid #795570;
 }
@@ -146,7 +158,7 @@
 .selected-hero .heroes-battle { margin-left: auto; }
 .heroes-grid .map {
   --stripe: #ff7d86;
-  border: 2px solid #765477;
+  border: 2px solid var(--ink);
   border-radius: 12px;
   background: var(--panel);
   box-shadow: 0 5px 10px #120c2460;
@@ -167,13 +179,13 @@
 .detail-scroll { padding: clamp(14px, 2.3vw, 32px); }
 .detail-layout { max-width: 1080px; min-height: 100%; gap: clamp(20px, 4vw, 52px); }
 .detail-portrait-wrap {
-  border: 3px solid #bd8e9f; border-radius: 15px;
+  border: 3px solid var(--ink); border-radius: 15px;
   box-shadow: 0 10px 20px #160d2b90; max-width: 410px; transform: none;
 }
 .detail-portrait-label { background: #ffcb37; border-top: 4px solid var(--ink); padding: 8px 15px; }
 .detail-portrait-label span { color: var(--ink); font: 900 16px var(--display); }
 .detail-info {
-  background: #382748;
+  background: #202859;
   border: 3px solid var(--ink);
   border-radius: 16px;
   padding: clamp(14px, 2vw, 25px);
@@ -184,8 +196,8 @@
 .detail-summary, .detail-special p, .detail-note { color: #dfebff; }
 .detail-status span { background: #344483; color: #eeeaff; border-color: #6b79bc; }
 .detail-section-title { color: #d6e4ff; margin-top: 14px; }
-.stats-grid article { background: #463452; border-color: #846585; }
-.stats-grid article > span { background: #5b407e; }
+.stats-grid article { background: #2d376e; border-color: #495898; }
+.stats-grid article > span { background: #407cc9; }
 .stats-grid small { color: #d9e6ff; }
 .detail-special { background: #473471; border-color: #8b68ae; }
 .detail-special small { color: #ffdd7d; }

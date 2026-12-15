@@ -1,0 +1,164 @@
+/* Candy counter */
+#shopScreen {
+  --plum:#241431;
+  --cream:#fff5dc;
+  --display:Impact,Haettenschweiler,"Arial Black",sans-serif;
+  font-family:"Trebuchet MS",sans-serif;
+}
+#shopScreen .shop-tint {background:linear-gradient(#26123280,#21102ad9 90%)}
+#shopScreen .shop-header {
+  height:auto;min-height:76px;padding:9px max(16px,calc((100% - 1160px)/2));
+  background:#291735;border:0;box-shadow:none;gap:14px
+}
+#shopScreen .shop-title {min-width:0;white-space:nowrap}
+#shopScreen .shop-title strong {font:clamp(24px,3vw,36px)/1 var(--display);letter-spacing:.03em}
+#shopScreen .shop-title small {color:#ff9dac;margin-bottom:3px}
+#shopScreen .shop-back {flex:none;background:#523460;border:2px solid #986491;border-radius:14px;box-shadow:0 4px #140b23}
+#shopScreen .shop-wallet {display:flex;align-items:center;gap:10px;font-size:17px}
+.shop-wallet span {display:flex;align-items:center;gap:6px;background:#150e23;padding:6px 13px;border:1px solid #63416e;border-radius:22px;min-height:38px}
+.shop-wallet em {font:700 12px "Trebuchet MS";color:#e5d1e7}
+.shop-links {position:relative;display:flex;justify-content:center;gap:clamp(3px,1.5vw,22px);background:#291735;padding:0 6px 12px;z-index:1}
+.shop-links::after {content:"";position:absolute;inset:auto 0 -7px;height:13px;background:repeating-linear-gradient(110deg,#ff567d 0 22px,#ffe6c2 22px 44px);border-block:3px solid var(--plum)}
+.shop-links button {background:transparent;border:0;color:var(--cream);font-weight:900;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px}
+.shop-links button:hover,.shop-links button:focus-visible {background:#563459;color:#ffe874}
+#shopScreen .shop-scroll {padding:clamp(20px,3.2vh,36px) 22px 50px;scroll-padding-top:20px;overscroll-behavior:contain}
+#shopScreen .shop-grid,#shopCodes,#trioPacks {max-width:1160px;margin-inline:auto}
+#shopScreen .shop-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+#shopScreen .offer-card,#shopCodes,#shopScreen .trio-offer {
+  border:4px solid var(--plum);border-radius:24px;box-shadow:0 6px var(--plum),inset 0 3px #ffffff42;
+}
+#shopScreen .offer-card {
+  isolation:isolate;text-align:center;padding:20px 16px 16px;
+  background:radial-gradient(ellipse at 50% 38%,var(--shine),transparent 50%),linear-gradient(165deg,var(--top),var(--base) 75%);
+}
+.box-offer {--top:#ef542d;--base:#9e2938;--shine:#ffcf43}
+.pack-offer {--top:#9b4ddd;--base:#502486;--shine:#ef8aff}
+.upgrade-offer {--top:#078987;--base:#084860;--shine:#4cf5c6}
+#shopScreen .offer-card::before {content:"";position:absolute;inset:0;z-index:-1;background:repeating-conic-gradient(from 8deg at 50% 39%,#fff2ce1a 0 10deg,transparent 10deg 23deg);mask-image:linear-gradient(transparent,#000 25%,#000 50%,transparent 79%)}
+#shopScreen h3 {font:clamp(30px,3.2vw,42px)/1 var(--display);letter-spacing:.035em;text-transform:uppercase;color:var(--cream);text-shadow:0 3px #25122b,2px 0 #25122b,-2px 0 #25122b,0 -2px #25122b;margin:0}
+#shopScreen .offer-card>p {margin:8px auto 0;max-width:none;font-size:15px;min-height:40px;color:white;text-shadow:0 1px 3px #210e28}
+#shopScreen .offer-art {flex:1 0 auto;height:clamp(160px,23vh,220px);margin:0 0 14px}
+#shopScreen .offer-art::before,#shopScreen .offer-art::after {content:"✦";position:absolute;color:#fff4b5;left:7%;top:14%;font-size:32px;transform:rotate(12deg);text-shadow:0 0 16px #fff8a9}
+#shopScreen .offer-art::after {left:auto;right:6%;top:65%;font-size:24px}
+#shopScreen .shop-lunchbox,#shopScreen .pack-wrapper {position:absolute;width:88%;height:100%;object-fit:contain;transition:transform .2s}
+#shopScreen .pack-wrapper {transform:rotate(6deg)}
+#shopScreen #boxTierName {position:absolute;bottom:0;transform:rotate(-5deg);background:#311731;color:#ffec88;padding:5px 14px;border:2px solid #ffda78;border-radius:9px;font:18px var(--display);letter-spacing:.08em}
+#shopScreen .upgrade-portrait {width:auto;height:83%;position:absolute;transform:rotate(-5deg);border:4px solid #fff2c1;outline:3px solid var(--plum);box-shadow:0 7px #162640}
+#shopScreen .box-tiers,.pack-collection,.shop-health {margin:auto 0 0;min-height:94px;gap:6px}
+.pack-collection,.shop-health {display:grid;align-content:center;justify-items:center;font-size:17px}
+#collectionBar,#levelTrack {width:90%;height:18px;border:3px solid var(--plum);border-radius:8px;background:var(--plum);overflow:hidden;appearance:none}
+#collectionBar::-webkit-progress-bar {background:var(--plum)}
+#collectionBar::-webkit-progress-value {background:#ffda59;border-radius:5px}
+#collectionBar::-moz-progress-bar {background:#ffda59}
+#levelTrack {background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),var(--plum) calc(10% - 2px) 10%),linear-gradient(90deg,#83ffbb var(--level),transparent 0),#35243e}
+#shopScreen .box-tiers button {font:900 13px "Trebuchet MS";background:#391d37;border:2px solid #ffffff61;color:white;min-height:44px}
+#shopScreen .box-tiers button[aria-pressed=true] {background:var(--cream);color:var(--plum);border-color:#fff;box-shadow:inset 0 -4px #ffb755}
+#shopScreen .offer-card>small {display:grid;place-items:center;margin:5px 0;min-height:36px;color:#fff3d4;font-size:14px;line-height:1.15;font-weight:bold}
+#shopScreen .upgrade-buttons:not([hidden]) {grid-template-columns:1fr 1fr;gap:8px}
+#shopScreen .shop-action {display:flex;align-items:center;justify-content:center;background:linear-gradient(#fff088,#ffbe32);border:3px solid var(--plum);border-radius:13px;min-height:52px;box-shadow:inset 0 3px #ffffff80,inset 0 -5px #d97b24;color:#341934;font:900 16px "Trebuchet MS";letter-spacing:0;padding:8px 4px 11px;text-transform:uppercase}
+#shopScreen .shop-action.gem {background:#84ffd4;box-shadow:inset 0 -5px #28ba92}
+#shopScreen .shop-action:disabled {cursor:default;background:#493452;color:#f1e2f5;box-shadow:inset 0 -4px #34233e;opacity:1}
+#shopScreen button:enabled:hover {filter:brightness(1.12)}
+#shopScreen :focus-visible {outline:3px solid #ffed77;outline-offset:2px}
+#shopCodes {margin-top:26px;padding:14px 22px;background:#ae295f;display:flex;align-items:center;gap:24px}
+#shopCodes h3 {font-size:30px}
+#shopScreen .shop-promo {margin:0 0 0 auto;display:grid;grid-template-columns:minmax(0,1fr) 140px;width:min(100%,570px);background:none;border:0;padding:0;gap:8px}
+#shopScreen .shop-promo input {font-size:16px;border:3px solid var(--plum);border-radius:12px}
+#promoMessage {grid-column:1/-1;margin:0;color:white;font-weight:bold}
+#promoMessage:empty {display:none}
+#shopScreen #trioPacksTitle {margin:32px 0 16px}
+#shopScreen #trioPackOffers {gap:18px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#shopScreen .trio-offer {display:flex;flex-direction:column;background:linear-gradient(145deg,#593478,#2e204c);padding:16px;text-align:center}
+#shopScreen .trio-offer h4 {font:24px var(--display);letter-spacing:.04em}
+#shopScreen .trio-offer ul {flex:1;gap:8px}
+#shopScreen .trio-offer img {border:2px solid #fff3ca}
+#shopScreen .trio-offer li {font-weight:bold}
+#shopScreen .trio-offer p {margin:10px 0 0}
+@media(max-width:960px) {
+  #shopScreen .shop-grid,#shopScreen #trioPackOffers {gap:10px}
+  #shopScreen .shop-scroll {padding-inline:10px}
+  #shopScreen .offer-card {padding:16px 9px 10px}
+  #shopScreen .shop-action {font-size:13px}
+  #shopScreen .box-tiers button {font-size:12px}
+  .shop-wallet em {display:none}
+}
+@media(max-width:790px) {
+  #shopScreen .shop-grid,#shopScreen #trioPackOffers {grid-template-columns:1fr;gap:22px}
+  #shopScreen .shop-scroll>* {max-width:465px}
+  #shopScreen .shop-header {gap:8px;padding:8px 10px;min-height:60px;flex-wrap:wrap}
+  #shopScreen .shop-title strong {font-size:22px}
+  #shopScreen .shop-back {width:40px;height:40px;font-size:36px}
+  #shopScreen .shop-wallet {gap:4px;font-size:14px}
+  .shop-wallet span {padding:4px 6px;min-height:30px;gap:2px}
+  .shop-links {gap:0;justify-content:space-evenly}
+  .shop-links button {padding:0 3px;font-size:clamp(11px,3.25vw,15px)}
+  #shopScreen .offer-card {padding:18px}
+  #shopScreen .shop-action {font-size:15px}
+  #shopScreen .box-tiers button {font-size:14px}
+  #shopCodes {display:block;padding:16px}
+  #shopScreen .shop-promo {margin-top:12px;grid-template-columns:minmax(0,1fr) 94px}
+}
+@media(max-height:500px) {
+  #shopScreen .shop-header {min-height:48px;padding-block:3px}
+  #shopScreen .shop-title small {display:none}
+  #shopScreen .shop-back {height:36px;width:40px}
+  .shop-links button {min-height:36px}
+  #shopScreen .offer-art {height:138px}
+}
+#shopScreen .upgrade-buttons[hidden] {display:none}
+
+/* Currency chests use the same emblem in the shop and the reward scene. */
+#currencyBoxes {
+  display:grid;grid-template-columns:1fr 1fr;gap:20px;
+  max-width:1160px;margin:28px auto 0;
+}
+[data-tier="coins"] {
+  --top:#ca640e;--base:#803425;--shine:#ffca36;
+  --lid:#ffdb41;--chest:#ee8814;--emblem:url("icons/gold-coin.png");
+}
+[data-tier="gems"] {
+  --top:#228269;--base:#104443;--shine:#88ef85;
+  --lid:#7effae;--chest:#17aa78;--emblem:url("icons/green-gem.png");
+}
+#shopScreen #currencyBoxes .offer-card {min-height:0}
+#currencyBoxes ul {
+  display:grid;grid-template-columns:repeat(3,1fr);list-style:none;
+  padding:10px 0;margin:0;background:#241431b8;border-radius:14px;
+}
+#currencyBoxes li {font-size:clamp(13px,1.4vw,17px);font-weight:bold}
+#currencyBoxes li+li {border-left:1px solid #ffffff54}
+#currencyBoxes strong {display:block;font:26px var(--display);letter-spacing:.04em;color:var(--lid)}
+.treasure {
+  position:relative;width:144px;height:86px;margin:52px auto 22px;
+  transform:rotate(-5deg);border:5px solid #301a36;border-radius:10px 10px 23px 23px;
+  background:linear-gradient(90deg,transparent 10%,#5b3151 10% 20%,transparent 20% 80%,#5b3151 80% 90%,transparent 90%),linear-gradient(var(--lid),var(--chest));
+  box-shadow:inset 0 -9px #53213045,0 6px #32183277;
+}
+.treasure::before {
+  content:"";position:absolute;inset:-36px -11px auto;height:42px;
+  border:5px solid #301a36;border-radius:28px 28px 10px 10px;
+  background:repeating-linear-gradient(115deg,#ffffff30 0 12px,transparent 12px 24px),linear-gradient(var(--lid),var(--chest));
+  box-shadow:inset 0 6px #ffffff70,inset 0 -6px #8a344040;
+}
+.treasure i {
+  position:absolute;left:50%;top:12px;width:64px;height:64px;
+  transform:translate(-50%,-50%);border:4px solid #301a36;border-radius:50%;
+  background:var(--emblem) center/88% no-repeat,#472342;box-shadow:0 4px #31133466;
+}
+.box-stage .treasure {display:none}
+#boxScene:is([data-tier="coins"],[data-tier="gems"]) .lunchbox-reveal {display:none}
+#boxScene:is([data-tier="coins"],[data-tier="gems"]) .treasure {display:block}
+.opened .treasure::before {transform:translate(-8px,-32px) rotate(-10deg)}
+.opened .treasure i {transform:translate(-50%,-100%) scale(1.45)}
+@media(prefers-reduced-motion:no-preference) {
+  .box-stage .treasure {animation:boxShake 1.2s ease-in-out both}
+  .treasure::before,.treasure i {transition:transform .25s ease-out}
+}
+@media(max-width:790px) {
+  #currencyBoxes {grid-template-columns:1fr}
+}
+@media(max-width:520px) {
+  .shop-links {display:grid;grid-template-columns:repeat(3,1fr)}
+  .shop-links button {min-height:36px;font-size:13px}
+  #shopScreen #currencyBoxes .offer-card {padding-inline:10px}
+}

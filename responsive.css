@@ -132,3 +132,26 @@
   .stick {width:40%;height:40%;left:30%;top:30%;}
   #grenade {width:clamp(48px,11vmin,65px);height:clamp(48px,11vmin,65px);right:var(--right);bottom:var(--bottom);}
 }
+
+#sharePanel {
+  margin:auto; width:min(380px,94vw); max-height:94dvh; padding:20px;
+  border:3px solid #111635; border-radius:18px; text-align:center;
+  background:linear-gradient(#334fba,#1b2156);color:white;
+  box-shadow:inset 0 3px #ffffff42,0 6px #111635;
+}
+#sharePanel::backdrop { background:#0c0929cc; }
+#gameQr { width:min(100%,288px,43vh); height:auto; border-radius:10px; image-rendering:pixelated; }
+#sharePanel h2 {margin:8px 0;color:#ffdc52;font:900 30px var(--display);text-transform:uppercase;text-shadow:0 3px #111635;}
+#sharePanel p {margin:8px auto;font:650 15px/1.35 system-ui;}
+#shareStatus {color:#9df9de;font:750 14px system-ui;}
+#manualShare {width:100%;font-size:16px;}
+#sharePanel form {display:flex;gap:6px;margin-top:14px;}
+#sharePanel button {flex:1;min-height:44px;padding:5px;border:2px solid #101739;border-radius:9px;background:#4968dc;color:white;font:850 14px system-ui;}
+#sharePanel #shareDone {background:#ffcf38;color:#221635;}
+@media (max-height:570px) and (min-width:500px) {
+  #sharePanel[open] {display:flex;align-items:center;gap:15px;width:min(94vw,640px);padding:12px;}
+  #sharePanel div {flex:1;min-width:0;}
+  #gameQr {width:min(39vw,76vh,280px);}
+  #sharePanel p {font-size:13px;}
+  #sharePanel h2 {font-size:24px;}
+}

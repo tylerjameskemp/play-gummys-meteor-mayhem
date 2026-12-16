@@ -12,15 +12,46 @@
     dialog.showModal();
     if (showLink) { link.focus(); link.select(); }
   }
-  document.querySelector('#shareGame').onclick = async () => {
-    if (navigator.share) {
-      try { await navigator.share({title:'Gummy’s Meteor Mayhem',url:publicLink}); return; }
-      catch (error) { if (error.name === 'AbortError') return; }
+  const sharePanel = document.querySelector('#sharePanel');
+  const gameQr = document.querySelector('#gameQr');
+  const sendLink = document.querySelector('#sendLink');
+  const manualShare = document.querySelector('#manualShare');
+  const status = document.querySelector('#shareStatus');
+  sendLink.hidden = !navigator.share;
+  document.querySelector('#shareGame').onclick = () => {
+    // Always share the public home page, even during local tests or a save transfer.
+    manualShare.hidden = true;
+    status.textContent = 'Your save stays private.';
+    if (!gameQr.hasAttribute('src')) {
+      try {
+        const code = qrcode(0,'M');
+        code.addData(publicLink);
+        code.make();
+        gameQr.src = code.createDataURL(8,32);
+      } catch {
+        gameQr.hidden = true;
+        document.querySelector('#shareTitle').textContent = 'Share the game';
+        sharePanel.querySelector('p').textContent = 'Send the game link to a friend.';
+      }
     }
+    sharePanel.showModal();
+  };
+  async function copyGameLink() {
     try {
       await navigator.clipboard.writeText(publicLink);
-      help('Link copied!', 'Paste it into a message to invite a friend.');
-    } catch { help('Share the game', 'Copy this link and send it to a friend.', true); }
+      status.textContent = 'Game link copied!';
+    } catch {
+      manualShare.value = publicLink;
+      manualShare.hidden = false;
+      manualShare.focus();
+      manualShare.select();
+      status.textContent = 'Copy the selected link.';
+    }
+  }
+  document.querySelector('#copyLink').onclick = copyGameLink;
+  sendLink.onclick = async () => {
+    try { await navigator.share({title:'Gummy’s Meteor Mayhem',url:publicLink}); }
+    catch (error) { if (error.name !== 'AbortError') await copyGameLink(); }
   };
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault(); installPrompt = event;

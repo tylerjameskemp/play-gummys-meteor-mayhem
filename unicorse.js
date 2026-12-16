@@ -49,6 +49,8 @@ const unicorse = (() => {
     '.......xwwwwx....xwwwx',
     '.......xxxxxx....xxxxx'
   ];
+  // Diagonal bands wrap around the taper. Shade the left edge of each turn.
+  const spiral=['#ff539c','#ff953f','#ffec58','#58ed92','#45cfff','#b773ff'];
   function originalFrame(phase,zombie){
     const c=canvas(40),g=c.getContext('2d'),idle=phase<0;
     const fur=zombie?'#89e970':'#f8f0d2', outline='#4f3148';
@@ -69,9 +71,14 @@ const unicorse = (() => {
     original.forEach((row,y)=>{
       for(let x=0;x<row.length;x++){
         if(row[x]==='.' || (!idle && y>=25 && x<22))continue;
-        g.fillStyle=zombie && y===11 && (x===5||x===6)?'#ffeb29':
+        const horn=y<=6 && x<=6 && row[x]==='w';
+        g.fillStyle=horn?spiral[Math.floor((x+y-4)/1.6)]:
+          zombie && y===11 && (x===5||x===6)?'#ffeb29':
           row[x]==='x'?outline:row[x]==='m'?'#af7abe':fur;
         g.fillRect(x+5,y+9-lift,1,1);
+        if(horn && row[x-1]==='x'){
+          g.fillStyle='#55104738';g.fillRect(x+5,y+9-lift,1,1);
+        }
       }
     });
     if(!idle){leg(12,0,false);leg(21,5,false)}

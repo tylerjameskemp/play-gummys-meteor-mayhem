@@ -124,7 +124,7 @@ const meteorGas = (() => {
     }
     zombie.wanderUntil = 0;
     if (gap>meleeReach || !clearArenaPath(zombie,target,4)) {
-      arenaOverview.approachPing(zombie,target,meleeReach-6,zombieSpeed,dt);
+      arenaOverview.approachPing(zombie,target,meleeReach-6,map===christmasVillage.arena ? 145 : zombieSpeed,dt);
       return;
     }
     zombie.angle = Math.atan2(target.y-zombie.y,target.x-zombie.x);

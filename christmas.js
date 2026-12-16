@@ -116,7 +116,7 @@ window.christmasEvent = (() => {
         art[vehicle?'tank':'gummy']=entry;
       }));
       ready=true;
-      $('#snowStatus').textContent=trial?'Separate test save · Try either skin for free.':'Play with your selected hero. Earn Santa Coins through Dec 26. Keep your skins all year.';
+      $('#snowStatus').textContent=trial?'Separate test save · Try either skin for free.':'Hard waves · Hide in the candy canes! Earn Santa Coins through Dec 26.';
       render();
     } catch {
       loading=false;

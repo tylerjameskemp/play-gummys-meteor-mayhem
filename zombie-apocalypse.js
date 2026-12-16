@@ -20,6 +20,7 @@ const zombieApocalypse = (() => {
     walls:[[150,221,135,105],[881,220,145,117],[174,530,142,114],[855,533,145,122]]
   };
   const apocalypseRules = {name:'Zombie Apocalypse',waves:[5,8,12,16,20,24],squadSize:3,bosses:1,limit:13,trophies:48};
+  const villageRules = {...apocalypseRules,waves:[8,12,16,21,26,32],limit:17};
   const hordeRules = {name:'Zombie Horde',waves:[18,26,36,48,62,78],squadSize:10,bosses:5,limit:28,trophies:96};
   const finalRound = apocalypseRules.waves.length+1;
   const dayMs = 24*60*60*1000;
@@ -105,7 +106,7 @@ const zombieApocalypse = (() => {
     const village = !horde && !friendMatch.active && window.christmasEvent?.inVillage();
     if (village) map = christmasVillage.arena;
     gates = village ? christmasVillage.gates : cityGates;
-    rules=horde ? hordeRules : apocalypseRules;
+    rules=horde ? hordeRules : village ? villageRules : apocalypseRules;
     if (withPartners && !friendMatch.guest) enemies.push(...rollPartners(rules.squadSize-1-enemies.length));
     meteorGas.receive(null,[]);
     wave = pending = serial = bossNumber = nextBossAt = 0;
@@ -133,7 +134,8 @@ const zombieApocalypse = (() => {
     const kind = isFinal ? 'gummy' : HERO_TYPES[serial%HERO_TYPES.length];
     const entries=isFinal ? districtGates : gates;
     const [x,y] = isBoss ? bossSpawns[bossNumber-1] : entries[gateIndex(entries)];
-    const max = isBoss ? bossHealth : 24+wave*6;
+    const baseHealth = isBoss ? bossHealth : 24+wave*6;
+    const max = rules===villageRules ? Math.round(baseHealth*1.2) : baseHealth;
     const zombie = {x,y,hp:max,max,kind,r:isBoss?44:19,side:-1,zombie:true,
       angle:Math.PI/2,hit:0,brawlId:100+(++serial),riseUntil:time+.45,nextHit:time+.45,attackIndex:0};
     if (isBoss) { zombie.boss=zombie.shielded=true; boss=zombie; }
@@ -274,7 +276,8 @@ const zombieApocalypse = (() => {
     if (pending>0 && time>=nextSpawn && meteorGas.zombies.length<rules.limit) {
       pending--;
       spawn();
-      nextSpawn=time+(boss ? .58 : hordeActive() ? Math.max(.28,.62-wave*.055) : Math.max(.48,1.25-wave*.095));
+      const interval=boss ? .58 : hordeActive() ? Math.max(.28,.62-wave*.055) : Math.max(.48,1.25-wave*.095);
+      nextSpawn=time+interval*(rules===villageRules ? .8 : 1);
     }
     const fighters=[...survivors,...allies];
     if (boss) stepBoss(boss,fighters,dt);
@@ -434,6 +437,7 @@ const zombieApocalypse = (() => {
   function drawFloor(zone=map,previewWindow) {
     if (zone === christmasVillage.arena) {
       ctx.drawImage(window.christmasEvent.snow,0,0,zone.width,zone.height);
+      christmasVillage.drawCanes(ctx);
       return;
     }
     const entries=zone===district ? districtGates : gates;

@@ -880,6 +880,7 @@ if(hero==='tank')showTankTimers();if(hero==='gamer')$('#specialText').textConten
  if(prizePile.choosing)$('#prizeHelp').textContent=(prizePile.retry?'Choose clear ground':'Tap a spot for your stuffies')+' · '+left+' left';
 }
 $('#grenade').disabled=player.hp<=0;
+if(map===christmasVillage.arena && grassAt(player)>=0 && !prizePile.contains(player))$('#tip').textContent='HIDDEN IN THE CANDY CANES';
 if(player.hp<=0)$('#tip').textContent='Watching your team';
 $('#grenade').style.opacity=player.hp>0&&cooldown<=0&&!player.jawbreakers&&(hero!=='pizzeria'||prizePile.remaining(player)>0)?'1':'.45'}
 function finish(win,trophies=12){candyCommander.stopVoice();prizePile.cancel();if(state!=='playing')return;
@@ -1060,14 +1061,16 @@ function character(o,isPlayer){
  if(art)battleFighters.draw(o,isPlayer,kind,art);else drawBattleModel(o,isPlayer);
  if(submerged)ctx.restore();
  if(kind==='zen')zenSensei.drawEffects(o);
- if(backyard.ready() || zombieApocalypse.active())backyard.foreground(o);
+ const inCandyCanes=map===christmasVillage.arena && grassAt(o)>=0 && !prizePile.contains(o);
+ if(inCandyCanes)christmasVillage.drawCanes(ctx,o);
+ else if(backyard.ready() || zombieApocalypse.active())backyard.foreground(o);
  let spriteHeight=art?.vehicle?130:106;
  if (kind==='zen') spriteHeight=125;
  if (kind==='bomber'||kind==='vampire') spriteHeight=116;
  const flightLabelLift=kind==='vampire' && vampire.flying(o)?19:0;
  const labelY=submerged?o.y+14:art?o.y+38-spriteHeight*battleFighters.fighterScale-flightLabelLift:o.y;let width=42;rr(o.x-width/2,labelY-38,width,6,3,'#263f42');rr(o.x-width/2+1,labelY-37,(width-2)*Math.max(0,o.hp/o.max),4,2,teamBattle.active?teamBattle.colors[sideOf(o)]:isPlayer?'#a8f27b':zombieApocalypse.active()&&sideOf(o)===0?teamBattle.colors[0]:'#ff7b70');ctx.textAlign='center';ctx.font='bold 9px Trebuchet MS';ctx.fillStyle='#fff';
  const username=isPlayer && typeof gummyFriends!=='undefined' ? gummyFriends.getProfile()?.username : '';
- const name=username || o.onlineName;
+ const name=inCandyCanes && isPlayer ? 'HIDDEN' : username || o.onlineName;
  if(name)ctx.fillText(name,o.x,labelY-43);else ctx.fillText(kind==='zen'?'ZEN SENSEI':kind==='vampire'?'VAMPIRE':kind==='bomber'?bomber.name.toUpperCase():snackRivals.kits[kind]?snackRivals.kits[kind].name.toUpperCase():isPlayer?(hero==='bob'?'BOB':hero==='dude'?'SUPER DUDE':hero==='army'?'ARMY SECRETARY':hero==='cat'?'CAT':hero==='tank'?'TANKY':hero==='soldier'?'SOLDIER':hero==='gamer'?'GAMER':'GUMMY'):(o.kind==='bob'?'BOB':o.kind==='dude'?'SUPER DUDE':o.kind==='gummy'?'GUMMY':o.kind==='soldier'?'SOLDIER':o.kind==='gamer'?'GAMER':o.kind==='tank'?'TANKY':o.kind==='cat'?'CAT':'ARMY SECRETARY'),o.x,labelY-43);if(kind==='commander')candyCommander.drawCaption(o,labelY-56)}
 function updateCamera(cw, ch) {
   if (prizePile.choosing) {

@@ -159,3 +159,5 @@
 @media (min-width: 600px) and (max-height: 520px) {
   #playerProfileChoices { grid-template-columns: repeat(10, minmax(0,1fr)); }
 }
+.profile-face[data-hero-face="unicorse"] { --face-x: -29%; --face-y: -29%; --face-zoom: 230%; image-rendering: pixelated; }
+.heroes-grid .map.locked[data-hero="unicorse"] .roster-portrait { filter: none; }

@@ -2,6 +2,7 @@
 
 const snackRivals = (() => {
   const kits = {
+    unicorse: unicorse.kit,
     agent: {name:'Candy Agent', damage:10, interval:2, recharge:12, magazine:3, jawbreakerDamage:30},
     commander: candyCommander.kit,
     principal: {name:'The Principal', shot:'mathBook', damage:15, interval:2, recharge:12},
@@ -52,6 +53,7 @@ const snackRivals = (() => {
     if (kind==='hank') return hank.firePair(actor);
     const shot=shoot(actor,actor.angle,!human,kit.damage);
     shot.snack=kit.shot;
+    if (kind==='unicorse') shot.radius=11;
     if (kit.shot==='pizza') shot.radius=12;
     shot.color=kind==='teacher'?'#b77742':'#ffda49';
     // Carry one frame of timing overshoot when fire is held.
@@ -83,6 +85,7 @@ const snackRivals = (() => {
     const banana=kind==='banana';
     // Calling another squad replaces this fighter's previous deployment.
     allies=allies.filter(a=>a.owner!==owner);
+    if (kind==='unicorse') return unicorse.unite(owner);
     if (kind==='jack') {
       allies.push({x:owner.x,y:owner.y,r:11,hp:50,max:50,pet:'chickenJockey',
         owner,enemy:owner!==player,side:sideOf(owner),fire:0,angle:owner.angle,swing:0});
@@ -116,9 +119,28 @@ const snackRivals = (() => {
       const travel=Math.min(unit.launch,dt)*200;
       move(unit,Math.cos(unit.angle)*travel,Math.sin(unit.angle)*travel);
       unit.launch-=dt;
-      if(unit.launch<=0){
+      if(unit.launch<=0 && unit.orbit!==undefined){
         unit.anchorX=unit.x-Math.cos(unit.orbit)*16;
         unit.anchorY=unit.y-Math.sin(unit.orbit)*16;
+      }
+      return;
+    }
+    const pony=unicorse.friends[unit.pet];
+    if(pony){
+      unit.swing=Math.max(0,unit.swing-dt);
+      const ping=arenaOverview.pingTarget(unit);
+      const target=ping && sideOf(ping)!==sideOf(unit) && visible(unit,ping) ? ping : closestOpponent(unit,650);
+      const goal=target || unit.owner;
+      if(!goal || goal.hp<=0)return;
+      const distance=dist(unit,goal),reach=target?unit.r+target.r+7:58;
+      unit.angle=Math.atan2(goal.y-unit.y,goal.x-unit.x);
+      if(distance>reach){
+        const travel=Math.min(pony.speed*dt,distance-reach);
+        move(unit,Math.cos(unit.angle)*travel,Math.sin(unit.angle)*travel);
+      }
+      if(target && unit.fire<=0 && dist(unit,target)<=reach+.01){
+        takeDamage(target,pony.damage,unit.owner,sideOf(unit));
+        unit.fire=1;unit.swing=.22;target.hit=.12;sound('slash');
       }
       return;
     }
@@ -185,7 +207,12 @@ const snackRivals = (() => {
     const step=walking?Math.sin(unit.walkPhase||0):0;
     ctx.scale(Math.cos(unit.angle)<0?-1:1,1);
     ctx.rotate(step*.06+(unit.swing>0?-.28*unit.swing/.22:0));
-    if(sprite.complete&&sprite.naturalWidth){
+    if(unicorse.friends[unit.pet]){
+      const frame=unicorse.frame(unit,walking);
+      ctx.scale(-1,1);ctx.imageSmoothingEnabled=false;
+      if(teamBattle.active)teamBattle.drawOutline(frame,0,0,40,40,size,-size+3,sideOf(unit));
+      ctx.drawImage(frame,-size/2,-size+3,size,size);
+    }else if(sprite.complete&&sprite.naturalWidth){
       const top=-size+3-Math.abs(step)*2;
       if(teamBattle.active)teamBattle.drawOutline(sprite,0,0,sprite.width,sprite.height,size,top,sideOf(unit));
       ctx.drawImage(sprite,-size/2,top,size,size);
@@ -208,6 +235,10 @@ const snackRivals = (() => {
   }
 
   function drawShot(b){
+    if(b.snack==='rainbowPoop'){
+      ctx.save();ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(unicorse.poop,b.x-14,b.y-14,28,28);ctx.restore();return;
+    }
     ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx));
     if(b.snack==='gumdrop'){
       ctx.rotate(time*6);

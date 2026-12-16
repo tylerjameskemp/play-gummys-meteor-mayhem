@@ -144,7 +144,7 @@ const friendMatch = (()=>{
   }
 
   const actorFields=['x','y','r','hp','max','side','kind','angle','hit','lastWalk','walkPhase','walkAngle','brawlId',
-    'onlineName','stun','mech','spawnUntil','grassTime','shieldUntil','rapidUntil','webTimer','yaw','gasTickAt','lives','reviveAt'];
+    'onlineName','pet','swing','enemy','stun','mech','spawnUntil','grassTime','shieldUntil','rapidUntil','webTimer','yaw','gasTickAt','lives','reviveAt'];
   const zombieFields=[...actorFields,'zombie','swipeUntil','riseUntil','boss','shielded','openUntil','slamAt'];
   const shotFields=['x','y','vx','vy','radius','color','rocket','bobType','snack','padIndex','dude','hankRound','prize'];
   const grenadeFields=['x','y','t','gummy','hankBomb','bobBomb','dude','attachedTo'];

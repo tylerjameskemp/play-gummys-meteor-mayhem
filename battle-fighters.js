@@ -81,6 +81,7 @@ const battleFighters = (() => {
   const tankVehicle = {vehicle:true, image:load('fighter-art/tanky.png')};
 
   function appearance(actor, kind, isPlayer) {
+    if(kind==='unicorse')return unicorse;
     const skin = isPlayer && window.christmasEvent?.skin(kind);
     if (skin && (kind !== 'tank' || tankMode)) {
       if (kind === 'tank') skin.roll(actor.walkPhase || 0);
@@ -706,6 +707,17 @@ const battleFighters = (() => {
       ctx.stroke();
     }
     ctx.globalAlpha = grassAt(actor) >= 0 ? .83 : 1;
+    if(kind==='unicorse'){
+      const sprite=unicorse.frame(actor,walking);
+      ctx.scale(Math.cos(angle)>0?-1:1,1);
+      ctx.imageSmoothingEnabled=false;
+      if(actor.hit>0)ctx.filter='brightness(1.5)';
+      if((teamBattle.active || zombieApocalypse.active()) && !actor.zombie)
+        teamBattle.drawOutline(sprite,0,0,40,40,size,-size+4,sideOf(actor));
+      ctx.drawImage(sprite,-size/2,-size+4,size,size);
+      ctx.restore();
+      return;
+    }
     const turning = !running && (pose===4 || pose===5) && Math.abs(vertical)>.72 && art.turns.naturalWidth>0;
     const image = running ? art.run : turning ? art.turns : art.sheet ? art.sheet() : art.image;
     const stride = [0,1,2,1][Math.floor(phase*2/Math.PI)%4];

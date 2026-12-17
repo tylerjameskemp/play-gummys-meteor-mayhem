@@ -47,3 +47,18 @@
   padding:8px 14px;border-radius:10px;background:#17223c;color:#ffe28b;
   font:800 14px system-ui;text-align:center;pointer-events:none;
 }
+
+#friendChoices {display:grid;gap:10px;margin:14px 0;}
+#friendsDialog #friendChoices button {
+  display:flex;align-items:center;gap:10px;text-align:left;
+  background:#294b60;color:#fff;border:2px solid #52788c;min-height:60px;
+}
+#friendsDialog #friendChoices button:hover {border-color:#ffe28b;}
+#friendChoices span {flex:1;}
+#friendChoices small {margin-top:4px;}
+#friendChoices img {width:68px;height:48px;object-fit:cover;border-radius:6px;}
+#friendsDialog #friendChoices button::after {content:'›';font-size:24px;color:#ffe28b;}
+#friendsDialog #friendChoices [data-mode] {border-left:6px solid #53aeff;}
+#friendsDialog #friendChoices [data-mode="duos"] {border-left-color:#ffbf42;}
+#friendsDialog #friendChoices [data-mode="trios"] {border-left-color:#c391ff;}
+#friendsDialog #friendChoices [data-mode="zombies"] {border-left-color:#88dc67;}

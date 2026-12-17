@@ -38,6 +38,8 @@ const teamBattle = (() => {
     player.side = 0;
     const ordered = enemies.slice().sort((a,b) => dist(a,player) - dist(b,player));
     if (survival) {
+      // A valid spawn can push a friend farther away than a nearby bot.
+      ordered.sort((a,b)=>Number(friendMatch.isGuestActor(b))-Number(friendMatch.isGuestActor(a)));
       const fighters = [player,...ordered];
       fighters.forEach((actor,index) => {
         actor.side = Math.floor(index/squadSize);
@@ -99,8 +101,7 @@ const teamBattle = (() => {
     }
   }
 
-  function updateSurvival(teamsLeft) {
-    const livesLeft = lives.get(player);
+  function updateSurvival(teamsLeft,livesLeft=lives.get(player)) {
     $('#squadLives').textContent = livesLeft;
     $('#squadsLeft').textContent = teamsLeft;
     $('#squadHint').textContent = livesLeft ? 'LAST TEAM STANDING' : 'SPECTATING';
@@ -166,6 +167,18 @@ const teamBattle = (() => {
       ctx.drawImage(sheets[side],sx/2,sy/2,sw/2,sh/2,-size/2+dx,top+dy,size,size);
     }
   }
-  return {startRound, knockout, resolveFrame, finishSurvival, drawOutline, colors, missionText,
+  function squadFrame(actor){
+    if(!survival)return;
+    const standing=new Set();
+    for(const [fighter,home] of homes)if(fighter.hp>0)standing.add(home.side);
+    return {lives:lives.get(actor),teams:standing.size,eliminated:!standing.has(0)};
+  }
+  function receiveSquad(frame,result){
+    updateSurvival(frame.teams,frame.lives);
+    if(result){if(state==='playing')finishSurvival(result==='BLUE WINS!');return}
+    if(!frame.lives&&!arenaOverview.watching)arenaOverview.watch();
+    if(frame.eliminated)arenaOverview.squadEliminated();
+  }
+  return {squadFrame,receiveSquad,startRound, knockout, resolveFrame, finishSurvival, drawOutline, colors, missionText,
     get active(){return active;}};
 })();

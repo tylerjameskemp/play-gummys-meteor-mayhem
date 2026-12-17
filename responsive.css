@@ -7,7 +7,18 @@
   --bottom: max(var(--edge), env(safe-area-inset-bottom));
 }
 #app { position:relative; height:100dvh; isolation:isolate; }
-#game { -webkit-touch-callout:none; user-select:none; }
+/* Keep long presses inside the arena. Menu text and form fields stay selectable. */
+#game, #hud, #hud * {
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-user-drag:none;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:none;
+}
+/* A shot aimed through the scoreboard should reach the canvas. */
+#hud .top { pointer-events:none; }
+#hud #pause { pointer-events:auto; }
 .lobby {
   --lobby-rail: clamp(108px,16vw,194px);
   display: grid;

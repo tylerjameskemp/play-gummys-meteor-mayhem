@@ -57,6 +57,16 @@ const friendMatch = (()=>{
   const updateInterval=55;
   const onlineRoster=['gummy','soldier','bob','tank','army'];
   const peers=new Map();
+  // Only exchange a roster ID and level. The host calculates HP and all damage.
+  function loadout(kind,level){
+    return HERO_TYPES.includes(kind)
+      ? {kind,level:Number.isInteger(level)?clamp(level,1,10):1}
+      : {kind:'gummy',level:1};
+  }
+  function equip(actor,choice){
+    actor.kind=choice.kind;
+    actor.hp=actor.max=heroHealth(choice.kind,choice.level);
+  }
   let match, command=0, intervalStamp=0;
   const zombieMode=mode=>mode==='zombies'||mode==='horde';
   const hordeInterval=()=>Math.max(updateInterval,peers.size*48);
@@ -65,14 +75,14 @@ const friendMatch = (()=>{
     if (state!=='playing') return {x:0,y:0,angle:player.angle,fire:false,command};
     const x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+moveTouch.x;
     const y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+moveTouch.y;
-    return {x,y,angle:pointerAimAngle(player),fire:player.hp>0&&shootingInput(),command};
+    return {x,y,angle:pointerAimAngle(controlled||player),aim:pointerAimPoint(),fire:player.hp>0&&!prizePile.choosing&&shootingInput(),command};
   }
 
   function beginRound() {
     battleMode.value=zombieMode(match.mode)?'zombies':match.mode;
     hordeSelected=match.mode==='horde';
     selectMap(match.arena);
-    hero='gummy';
+    hero=match.choice.kind;
     show('#lobby',false);
     match.running=true;
     start({horde:match.mode==='horde',withZombiePartners:match.mode==='horde'});
@@ -83,13 +93,16 @@ const friendMatch = (()=>{
 
   function configureFighters() {
     if (!match) return;
+    equip(player,match.choice);
+    player.brawlId=0;
+    player.onlineName=match.name;
     if (zombieMode(match.mode)) {
       enemies=[];
       if (!match.hosting) return;
-      player.brawlId=0;
-      player.onlineName=match.name;
+
       for (const peer of peers.values()) {
-        peer.actor={...player,brawlId:enemies.length+1,kind:'gummy',onlineName:peer.name};
+        peer.actor={...player,brawlId:enemies.length+1,onlineName:peer.name,mech:0,stun:0,fire:0,special:0,allyTimer:0};
+        equip(peer.actor,peer.choice);
         enemies.push(peer.actor);
       }
       return;
@@ -99,12 +112,10 @@ const friendMatch = (()=>{
     const guestActor=enemies.reduce((closest,actor)=>!closest||dist(player,actor)<dist(player,closest)?actor:closest,null);
     peer.actor=guestActor;
     enemies.forEach((actor,index)=>{
-      actor.kind=actor===guestActor?'gummy':onlineRoster[index%onlineRoster.length];
-      actor.hp=actor.max=HERO_HP[actor.kind];
+      equip(actor,actor===guestActor?peer.choice:loadout(onlineRoster[index%onlineRoster.length],1));
       actor.brawlId=index+1;
     });
-    player.hp=player.max=HERO_HP.gummy;
-    player.brawlId=0;
+    guestActor.fire=guestActor.special=guestActor.allyTimer=0;
     guestActor.onlineName=peer.name;
     for (const [dx,dy] of [[76,38],[-76,38],[76,-38],[-76,-38],[0,84],[0,-84]]) {
       const point={x:player.x+dx,y:player.y+dy};
@@ -118,49 +129,111 @@ const friendMatch = (()=>{
     }
   }
 
+  function guestSuper(peer,taps) {
+    const {actor:a,input}=peer;
+    if(a.kind==='pizzeria')return; // Positions arrive separately from the map picker.
+    if(a.kind==='cat'||a.kind==='tank'){
+      peer.taps=(peer.taps||0)+taps;
+      peer.tapWait=a.kind==='cat'?.4:.45;
+    }else if(a.kind==='gamer'&&a.controlLink){
+      if(taps>1||peer.releaseUntil>time){releaseGamerControl(a.controlLink);peer.releaseUntil=0}
+      else peer.releaseUntil=time+.5;
+    }else if(a.kind==='soldier'){
+      if(a.mech>0&&a.rockets){
+        for(let i=-2;i<=2;i++)shoot(a,a.angle+i*.13,false,25,true);
+        a.rockets=false;
+      }else if(a.special<=0){a.mech=12;a.rockets=true;a.special=20}
+    }else if(a.special<=0&&!a.jawbreakers&&!zenSensei.busy(a)&&!vampire.busy(a)){
+      a.special=fighterSuper(a,a.kind,input.aim);
+    }
+  }
+
+  function resolveTaps(peer){
+    const {actor:a,taps}=peer;
+    peer.taps=0;
+    if(a.kind==='cat'){
+      const target=closestOpponent(a,90);
+      if(!target)return;
+      if(taps>=2){takeDamage(target,10,a);sound('slash')}
+      else if(a.special<=0&&!zenSensei.invulnerable(target)){target.stun=20;a.special=12}
+    }else if(taps>=4){
+      a.onFoot=true;peer.ghost=null;a.shieldUntil=0;
+    }else if(taps===3)startTankShield(a);
+    else if(startTankRapid(a)&&!a.onFoot){
+      peer.ghost={owner:a,x:a.x,y:a.y,side:sideOf(a),fire:0};
+      a.onFoot=true;
+    }
+  }
+
   function driveGuest(dt) {
     if (!match?.running || !match.hosting) return;
     const now=performance.now();
     for (const peer of peers.values()) {
-      const {actor,input}=peer;
-      if (!actor || actor.hp<=0) continue;
-      peer.fire=Math.max(0,peer.fire-dt);
-      peer.charge=Math.max(0,peer.charge-dt);
-      if (now-peer.lastSeen>(match.mode==='horde'?1300:350) || actor.stun>0 || actor.spawnUntil>time) continue;
-      const speed=220*(inEnemyPuddle(actor)?.75:1)*(actor.webTimer>0?0:1);
-      move(actor,input.x*speed*dt,input.y*speed*dt);
-      actor.angle=input.angle;
-      if (input.fire && peer.fire<=0) {
-        shoot(actor,actor.angle,false,2);
-        peer.fire=.14;
+      const {actor:a,input}=peer;
+      if (!a || a.hp<=0) continue;
+      a.fire-=dt;
+      a.hit=Math.max(0,a.hit-dt);
+      a.mech=Math.max(0,a.mech-dt);
+      if(a.kind!=='tank')a.special=Math.max(0,a.special-dt);
+      if(a.kind==='army'&&(a.allyTimer-=dt)<=0){
+        allies.push({owner:a,x:a.x,y:a.y,r:12,hp:50,max:50,fire:0,enemy:false,side:sideOf(a)});
+        a.allyTimer=7;
       }
-      if (input.command===peer.lastCommand) continue;
-      peer.lastCommand=input.command;
-      if (peer.charge>0) continue;
-      grenades.push({owner:actor,x:actor.x,y:actor.y,vx:Math.cos(input.angle)*420,
-        vy:Math.sin(input.angle)*420,t:2,gummy:true});
-      peer.charge=10;
+      if(peer.ghost){
+        const ghost=peer.ghost,target=closestOpponent(ghost,Infinity);
+        if(!(a.rapidUntil>time)){peer.ghost=null;a.onFoot=false}
+        else if(target&&(ghost.fire-=dt)<=0){
+          shoot(ghost,Math.atan2(target.y-ghost.y,target.x-ghost.x),false,2);
+          ghost.fire=.15;
+        }
+      }
+      if(peer.taps&&(peer.tapWait-=dt)<=0)resolveTaps(peer);
+      if (now-peer.lastSeen>(match.mode==='horde'?1300:350) || a.stun>0 || a.spawnUntil>time || a.charmedUntil>time) continue;
+      const origin=a.controlLink?.target||a;
+      origin.angle=input.angle;
+      origin.onlineAim=input.aim;
+      if(zenSensei.busy(a))zenSensei.step(a,dt);
+      else if(vampire.busy(a))vampire.step(a,dt);
+      else {
+        const speed=220*(inEnemyPuddle(origin)?.75:1)*(origin.webTimer>0?0:1);
+        move(origin,input.x*speed*dt,input.y*speed*dt);
+        if(input.fire&&a.fire<=0)a.fire=fighterAttack(a,a.kind,dt,input.aim,origin);
+      }
+      if(input.command>peer.lastCommand){
+        guestSuper(peer,Math.min(4,input.command-peer.lastCommand));
+        peer.lastCommand=input.command;
+      }
     }
   }
 
+  function ghosts(){
+    if(match&&!match.hosting)return match.ghosts||[];
+    return [tankGhost,...Array.from(peers.values(),p=>p.ghost)].filter(Boolean);
+  }
+
   const actorFields=['x','y','r','hp','max','side','kind','angle','hit','lastWalk','walkPhase','walkAngle','brawlId',
+    'bobNext','rockets','onFoot','rapidReadyAt','shieldReadyAt','jawbreakers','lastThrow','captionUntil','commandLine',
+    'zenStrike','zenStrikeUntil','zenMeditatingUntil','zenAttackAngle','zenChargeLeft',
+    'vampireSuper','vampireBiteUntil','vampireBiteAngle','bomberThrow','bomberAngle','bomberThrowUntil',
     'onlineName','pet','swing','enemy','stun','mech','spawnUntil','grassTime','shieldUntil','rapidUntil','webTimer','yaw','gasTickAt','lives','reviveAt'];
   const zombieFields=[...actorFields,'zombie','swipeUntil','riseUntil','boss','shielded','openUntil','slamAt'];
-  const shotFields=['x','y','vx','vy','radius','color','rocket','bobType','snack','padIndex','dude','hankRound','prize'];
-  const grenadeFields=['x','y','t','gummy','hankBomb','bobBomb','dude','attachedTo'];
+  const shotFields=['x','y','vx','vy','radius','originX','originY','color','rocket','bobType','snack','padIndex','dude','hankRound','prize'];
+  const grenadeFields=['x','y','t','bomber','color','gummy','hankBomb','bobBomb','dude','attachedTo'];
   const effectFields=['x','y','r','t','life','max','color','pixel','w','h'];
-  const pick=(value,fields)=>Object.fromEntries(fields.filter(key=>value[key]!==undefined).map(key=>[key,key==='attachedTo'?!!value[key]:value[key]]));
+  const pick=(value,fields)=>Object.fromEntries(fields.filter(key=>value[key]!=null).map(key=>[key,key==='attachedTo'?!!value[key]:key==='vampireSuper'?{phase:value[key]?.phase}:value[key]]));
   const pack=(values,fields)=>values.slice(-200).map(value=>pick(value,fields));
 
   function snapshot(peer) {
-    const other=[{...player,kind:'gummy'},...enemies.filter(actor=>actor!==peer.actor)];
+    const other=[{...player,kind:hero,mech,rockets:rocketsReady,onFoot:!tankMode},...enemies.filter(actor=>actor!==peer.actor)];
     return {
       time, player:pick(peer.actor,actorFields), enemies:pack(other,actorFields),
       allies:pack(allies,actorFields), bullets:pack(bullets,shotFields), grenades:pack(grenades,grenadeFields),
       gasStartedAt:meteorGas.startedAt, zombies:pack(meteorGas.zombies,zombieFields),
       puddles:pack(puddles,effectFields), particles:pack(particles,effectFields), strikes:pack(airstrikes,effectFields),
       ping:arenaOverview.sharedMark(peer.actor),
-      cooldown:peer.charge, blue:$('#bluePoints').textContent, red:$('#redPoints').textContent, guestKnockouts:peer.knockouts,
+      ghosts:ghosts().map(({x,y})=>({x,y})), piles:prizePile.pack(peer.actor), raids:bomber.pack(), drops:giveaway.pack(),
+      steering:peer.actor.controlLink?.target.brawlId, controlLeft:Math.max(0,(peer.actor.controlLink?.endsAt||0)-time),
+      weaponWait:peer.actor.fire, cooldown:peer.actor.special, blue:$('#bluePoints').textContent, red:$('#redPoints').textContent, guestKnockouts:peer.knockouts,
       result:state==='result'?$('#resultTitle').textContent:null,
       apocalypse:zombieMode(match.mode)?zombieApocalypse.pack():undefined,
       interval:match.mode==='horde'?hordeInterval():undefined
@@ -183,6 +256,16 @@ const friendMatch = (()=>{
     particles=frame.particles;
     airstrikes=frame.strikes;
     cooldown=frame.cooldown;
+    if(HERO_TYPES.includes(player.kind))hero=player.kind;
+    fireTimer=frame.weaponWait||0;
+    mech=player.mech||0; rocketsReady=!!player.rockets; tankMode=!player.onFoot;
+    controlled=frame.steering==null?null:enemies.find(a=>a.brawlId===frame.steering)||null;
+    controlTime=frame.controlLeft||0;
+    match.ghosts=frame.ghosts;
+    bobNext=player.bobNext?'stare':'brush';
+    prizePile.receive(frame.piles||[]);
+    bomber.receive(frame.raids||[]);
+    giveaway.receive(frame.drops||[]);
     if (match.mode==='horde') match.interval=clamp(frame.interval||updateInterval,updateInterval,432);
     $('#bluePoints').textContent=frame.blue;
     $('#redPoints').textContent=frame.red;
@@ -207,6 +290,7 @@ const friendMatch = (()=>{
     if (event==='ready') {
       peer.lastSeen=performance.now();
       if (match.running) return;
+      if (!peer.ready) peer.choice=loadout(body?.kind,body?.level);
       peer.ready=true;
       const total=readyCount();
       match.onWaiting(total,match.required);
@@ -219,8 +303,13 @@ const friendMatch = (()=>{
       // Clamp before normalizing so very large input values cannot overflow into NaN.
       const x=clamp(body.x,-2,2), y=clamp(body.y,-2,2);
       const length=Math.max(1,Math.hypot(x,y));
-      peer.input={x:x/length,y:y/length,angle:body.angle,fire:body.fire===true,
+      const aim=Number.isFinite(body.aim?.x)&&Number.isFinite(body.aim?.y)
+        ? {x:clamp(body.aim.x,0,map.width),y:clamp(body.aim.y,0,map.height)}:null;
+      peer.input={aim,x:x/length,y:y/length,angle:body.angle,fire:body.fire===true,
         command:Number.isInteger(body.command)?body.command:peer.lastCommand};
+    } else if (match.running && event==='pile' && peer.actor?.kind==='pizzeria' &&
+        peer.actor.hp>0 && !(peer.actor.stun>0) && Number.isFinite(body?.x) && Number.isFinite(body?.y)) {
+      prizePile.place(peer.actor,body.x,body.y);
     } else if (match.running && event==='ping' && Number.isInteger(body?.id) && peer.actor?.hp<=0) {
       const target=[player,...enemies,...meteorGas.zombies].find(actor=>actor.brawlId===body.id);
       arenaOverview.pingFighter(target,peer.actor);
@@ -230,13 +319,13 @@ const friendMatch = (()=>{
   function connect(connection,host,mapIndex,name,ended,started,{mode='teams',ownName,onWaiting=()=>{}}={}) {
     if (!match) {
       const required=mode==='horde'?zombieApocalypse.maxHordeGuests:mode==='zombies'?2:1;
-      match={hosting:host,arena:mapIndex,mode,name:ownName,onStart:started,onWaiting,running:false,required,interval:updateInterval,
+      match={choice:loadout(hero,progress.levels[hero]),hosting:host,arena:mapIndex,mode,name:ownName,onStart:started,onWaiting,running:false,required,interval:updateInterval,
         previous:{hero,selected,mode:battleMode.value,hordeSelected,again:$('#again').innerHTML,quit:$('#quit').textContent}};
       intervalStamp=command=0;
     }
     if (match.running || match.mode!==mode || match.arena!==mapIndex || match.hosting!==host ||
         peers.size>=(host?match.required:1)) throw Error('The current brawl is already full.');
-    const peer={connection,name,onEnd:ended,lastSeen:performance.now(),ready:false,charge:0,fire:0,
+    const peer={connection,name,onEnd:ended,lastSeen:performance.now(),ready:false,
       lastCommand:0,knockouts:0,input:{x:0,y:0,angle:0,fire:false,command:0}};
     peers.set(connection,peer);
     connection.receive=(event,body)=>receive(peer,event,body);
@@ -287,7 +376,7 @@ const friendMatch = (()=>{
       } else if (match.running) {
         peer.connection.send('input',controls());
         aimTouch.tapped=false;
-      } else peer.connection.send('ready');
+      } else peer.connection.send('ready',match.choice);
     }
   }
 
@@ -297,6 +386,7 @@ const friendMatch = (()=>{
     match=null;
     $('#again').innerHTML=previous.again;
     $('#quit').textContent=previous.quit;
+    controlled=null;controlTime=0;
     hero=previous.hero;
     hordeSelected=previous.hordeSelected;
     battleMode.value=previous.mode;
@@ -308,8 +398,13 @@ const friendMatch = (()=>{
   function peerFor(actor) {
     for (const peer of peers.values()) if (peer.actor===actor) return peer;
   }
-  return {connect,tick,configureFighters,driveGuest,leave,startHorde,
-    useGuestSuper(){if(match?.running && !match.hosting && state==='playing' && player.hp>0 && cooldown<=0)command++;},
+  return {connect,tick,configureFighters,driveGuest,leave,startHorde,ghosts,
+    placePile(x,y){peers.values().next().value.connection.send('pile',{x,y});return true;},
+    useGuestSuper(){
+      if(!match?.running||match.hosting||state!=='playing'||player.hp<=0)return;
+      if(hero==='pizzeria'){prizePile.toggle();mouse.down=false;resetTouchPads();updateHud();return;}
+      command++;
+    },
     sendPing(id){
       if (!match?.running || match.hosting || state!=='playing' || player.hp>0 || !Number.isInteger(id)) return false;
       peers.values().next().value.connection.send('ping',{id});
@@ -317,7 +412,7 @@ const friendMatch = (()=>{
     },
     isGuestActor:actor=>Boolean(peerFor(actor)),
     recordKnockout(actor){const peer=peerFor(actor); if(peer)peer.knockouts++;},
-    clearGuestRecharge(actor){const peer=peerFor(actor); if(peer)peer.fire=peer.charge=0;},
+    clearGuestRecharge(actor){const peer=peerFor(actor); if(peer){actor.fire=actor.special=actor.mech=0;peer.lastCommand=peer.input.command;peer.taps=peer.tapWait=0;peer.ghost=null;}},
     get guest(){return Boolean(match&&!match.hosting);},
     get mode(){return match?.mode;},
     get waiting(){return Boolean(match&&!match.running);},

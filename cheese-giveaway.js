@@ -96,7 +96,8 @@ const giveaway = (() => {
     }
   }
 
-  return {kit,fire,deploy,update,drawMarks,drawAir,
+  return {pack:()=>drops.map(({owner,...effect})=>effect), receive(data){drops=data;},
+    kit,fire,deploy,update,drawMarks,drawAir,
     drawShot(b){prize(b.prize,b.x,b.y,Math.atan2(b.vy,b.vx)+time*6);},
     reset(){drops=[];}
   };

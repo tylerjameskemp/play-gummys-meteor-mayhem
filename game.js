@@ -53,6 +53,11 @@ const arenaPreviews = [
   'neighborhood-art/ruined-city.jpg'
 ];
 const lobbyModePicker = $('#battleMode');
+function showOnlineHero(){
+  const label=$('#onlineHero');
+  if(label)label.textContent=$('#lobbyHero').textContent;
+}
+document.addEventListener('DOMContentLoaded',showOnlineHero);
 const arenaButtons = maps.map((arena,index)=>{
   const button = document.createElement('button');
   button.type = 'button';
@@ -326,6 +331,7 @@ $('#shopHeroArt').classList.toggle('gamer-gear',hero==='gamer');
 const lobbyPortrait = $('#lobbyPortrait');
 if (lobbyPortrait.src!==portraitUrl) lobbyPortrait.src = portraitUrl;
 $('#lobbyHero').textContent = chosen?.textContent || heroName;
+showOnlineHero();
 $('#lobbyHeroLevel').textContent = 'Level '+(progress.levels[hero]||1);
 $('#shopHero').textContent=heroName+' · LVL '+(progress.levels[hero]||1);
 $('#selectedHeroName').textContent=heroName;$('#selectedHeroRarity').textContent=HERO_RARITY[hero].toUpperCase()+' · LEVEL '+(progress.levels[hero]||1);$('#setupHero').textContent=heroName;$('#heroesCount').textContent=progress.unlocked.filter(h=>HERO_TYPES.includes(h)).length+' / '+HERO_TYPES.length+' UNLOCKED';$('#heroesTrophies').textContent='🏆 '+progress.trophies;$('#walletTrophies').textContent=progress.trophies;
@@ -514,6 +520,7 @@ const gamerControls = new Set();
 function releaseGamerControl(link) {
   const { caster, target } = link;
   caster.controlLink = null;
+  delete target.remoteCaster;
   if (caster === player) {
     controlled = null;
     controlTime = 0;
@@ -546,6 +553,7 @@ function takeControl(caster, target) {
   } else if (target === player) {
     enemyControl = GAMER_CONTROL_SECONDS;
   } else {
+    if(friendMatch.isGuestActor(caster)) target.remoteCaster=caster;
     target.charmedSide = sideOf(caster);
     target.charmedUntil = link.endsAt;
   }
@@ -639,7 +647,7 @@ function drawStare(shot){
   const heading=Math.atan2(shot.vy,shot.vx);
   const length=Math.min(65,distance);
   // The game tests hits on the ground plane. Project the launch up to Bob's eyes.
-  const eyeHeight=battleFighters.appearance(shot.shooter,'bob',shot.shooter===player)?45:20;
+  const eyeHeight=battleFighters.appearance(shot.shooter||{},'bob',shot.shooter===player)?45:20;
   const y=shot.y-eyeHeight*Math.max(0,1-distance/85);
   const tailX=shot.x-Math.cos(heading)*length;
   const tailY=shot.y-Math.sin(heading)*length-eyeHeight*Math.max(0,1-(distance-length)/85);
@@ -660,7 +668,9 @@ function drawStare(shot){
 
 function shoot(o,angle,enemy=false,damage=2,rocket=false,control=false,bobType,barrelOffset=0){
   let x = o.x + Math.cos(angle)*25, y = o.y + Math.sin(angle)*25;
-  const kind = o===player ? hero : o.kind;
+  const remote=friendMatch.isGuestActor(o) || o.remoteCaster;
+  if(remote) enemy=false;
+  const kind = o.remoteCaster ? 'gamer' : o===player ? hero : o.kind;
   if (kind!=='commander') sound('pow');
   const padShot = kind==='gamer' || (!enemy && hero==='gamer' && o===controlled);
   const padIndex=padShot?Math.max(0,Math.min(4,2+Math.round((angle-o.angle)/.12))):undefined;
@@ -673,7 +683,8 @@ function shoot(o,angle,enemy=false,damage=2,rocket=false,control=false,bobType,b
   if (battleFighters.appearance(o,kind,o===player)) {
     if(bobType==='stare'){x=o.x;y=o.y}else if(!centeredThrow) ({x,y} = battleFighters.muzzle(o,kind));
     let aimPoint;
-    if (enemy) aimPoint = o.target;
+    if(remote) aimPoint=o.onlineAim;
+    else if (enemy) aimPoint = o.target;
     else if ((o===player || o===controlled) && shootingInput()) aimPoint = pointerAimPoint();
     if (aimPoint && (aimPoint.x !== x || aimPoint.y !== y)) {
       const spread = angle - o.angle;
@@ -684,7 +695,7 @@ function shoot(o,angle,enemy=false,damage=2,rocket=false,control=false,bobType,b
     x=o.x;y=o.y;
   }
   const speed = enemy ? 350 : 600;
-  const shot={credit:o===controlled ? player : o.owner || o,bobType,padIndex,dude:kind==='dude',side:sideOf(o),shooter:o,damage,rocket,control,catShot:(enemy?o.kind==='cat':hero==='cat'),
+  const shot={credit:o===controlled ? player : o.remoteCaster || o.owner || o,bobType,padIndex,dude:kind==='dude',side:sideOf(o),shooter:o,damage,rocket,control,catShot:kind==='cat',
     x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:enemy?1.5:1.1,enemy,
     color:bobType==='stare'?'#70d8ff':enemy?'#ff826c':['#ed5d55','#f8c943','#5caee0','#8fd26c'][Math.floor(rand(0,4))]};
   if(bobType==='stare'){
@@ -835,20 +846,83 @@ function updateGrenades(dt, combatants) {
   }
   grenades = grenades.filter(g => g.t > 0);
 }
-function grenade(){if(friendMatch.guest){friendMatch.useGuestSuper();return}if(state!=='playing'||player.hp<=0||enemyControl>0||player.stun>0)return;if(hero==='zen'){
-  if(cooldown<=0&&!zenSensei.busy(player)){zenSensei.begin(player);cooldown=zenSensei.recharge}
-  return;
-}if(hero==='vampire'){
-  if(cooldown<=0&&!vampire.busy(player)){
-    const aimed=mouse.hasAim||aimTouch.angle!==null;
-    vampire.begin(player,aimed?null:closestOpponent(player,vampire.range));
-    cooldown=vampire.recharge;
+// Shared by the local player and friends simulated by the host.
+function fighterSuper(actor,kind,aim) {
+  const {x,y,angle}=actor, side=sideOf(actor);
+  if(kind==='zen'){zenSensei.begin(actor);return zenSensei.recharge}
+  if(kind==='vampire'){
+    vampire.begin(actor,aim?null:closestOpponent(actor,vampire.range));
+    return vampire.recharge;
   }
-  return;
-}if(hero==='bomber'){
-  if(cooldown<=0)cooldown=bomber.toss(player,true);
-  return;
-}if(hero==='pizzeria'){if(cooldown<=0){prizePile.toggle();mouse.down=false;resetTouchPads();updateHud()}return}if(snackRivals.kits[hero]){if(cooldown<=0 && !player.jawbreakers)cooldown=snackRivals.deploy(player,hero);return}if(hero==='bob'){if(cooldown>0)return;grenades.push({owner:player,x:player.x,y:player.y,vx:Math.cos(player.angle)*300,vy:Math.sin(player.angle)*300,t:1.5,bobBomb:true});cooldown=10;return}if(hero==='dude'){if(cooldown>0)return;grenades.push({owner:player,x:player.x,y:player.y,vx:Math.cos(player.angle)*300,vy:Math.sin(player.angle)*300,t:1.5,dude:true});cooldown=12;return}if(hero==='army'){if(cooldown>0)return;airstrikes.push({owner:player,x:clamp(player.x+Math.cos(player.angle)*190,20,map.width-20),y:clamp(player.y+Math.sin(player.angle)*190,20,map.height-20),t:2,enemy:false,side:0});cooldown=14;return}if(hero==='cat'){catTaps++;catTapTimer=.4;return}if(hero==='tank'){tankTaps++;tankTapTimer=.45;return}if(hero==='gamer'){if(controlTime>0){let now=performance.now();if(lastControlTap&&now-lastControlTap<500){releaseGamerControl(player.controlLink)}else lastControlTap=now;return}if(cooldown>0)return;shoot(player,player.angle,false,0,false,true);cooldown=12;return}if(hero==='soldier'){if(mech>0&&rocketsReady){for(let i=-2;i<=2;i++)shoot(player,player.angle+i*.13,false,25,true);rocketsReady=false;return}if(cooldown>0)return;mech=12;rocketsReady=true;cooldown=20;return}if(cooldown>0)return;let a=player.angle;grenades.push({owner:player,x:player.x,y:player.y,vx:Math.cos(a)*420,vy:Math.sin(a)*420,t:2,gummy:true});cooldown=10}
+  if(kind==='bomber')return bomber.toss(actor,true,aim);
+  if(snackRivals.kits[kind])return snackRivals.deploy(actor,kind);
+  if(kind==='army'){
+    airstrikes.push({owner:actor,x:clamp(x+Math.cos(angle)*190,20,map.width-20),
+      y:clamp(y+Math.sin(angle)*190,20,map.height-20),t:2,enemy:false,side});
+    return 14;
+  }
+  if(kind==='gamer'){shoot(actor,angle,false,0,false,true);return 12}
+  const gummy=kind==='gummy',speed=gummy?420:300;
+  grenades.push({owner:actor,x,y,side,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
+    t:gummy?2:1.5,gummy,bobBomb:kind==='bob',dude:kind==='dude'});
+  return kind==='dude'?12:10;
+}
+
+function grenade(){
+  if(friendMatch.guest){friendMatch.useGuestSuper();return}
+  if(state!=='playing'||player.hp<=0||enemyControl>0||player.stun>0)return;
+  if(hero==='pizzeria'){if(cooldown<=0){prizePile.toggle();mouse.down=false;resetTouchPads();updateHud()}return}
+  if(hero==='cat'){catTaps++;catTapTimer=.4;return}
+  if(hero==='tank'){tankTaps++;tankTapTimer=.45;return}
+  if(hero==='gamer'&&controlTime>0){
+    const now=performance.now();
+    if(lastControlTap&&now-lastControlTap<500)releaseGamerControl(player.controlLink);
+    else lastControlTap=now;
+    return;
+  }
+  if(hero==='soldier'){
+    if(mech>0&&rocketsReady){
+      for(let i=-2;i<=2;i++)shoot(player,player.angle+i*.13,false,25,true);
+      rocketsReady=false;
+    }else if(cooldown<=0){mech=12;rocketsReady=true;cooldown=20}
+    return;
+  }
+  if(cooldown<=0&&!player.jawbreakers&&!zenSensei.busy(player)&&!vampire.busy(player))
+    cooldown=fighterSuper(player,hero,pointerAimPoint());
+}
+
+function fighterAttack(actor,kind,dt,aim,origin=actor){
+  if(kind==='zen')return zenSensei.strike(actor);
+  if(kind==='vampire')return vampire.strike(actor);
+  if(kind==='bomber')return bomber.toss(actor,false,aim);
+  if(snackRivals.kits[kind])return snackRivals.fire(actor,kind,dt);
+  switch(kind){
+    case 'bob': {
+      const type=actor.bobNext?'stare':'brush';
+      shoot(actor,actor.angle,false,type==='brush'?25:10,false,false,type);
+      actor.bobNext=!actor.bobNext;
+      if(actor===player)bobNext=actor.bobNext?'stare':'brush';
+      return .65;
+    }
+    case 'dude':
+      for(let i=0;i<10;i++)shoot(actor,actor.angle+(i-4.5)*.075,false,20);
+      return .8;
+    case 'army':shoot(actor,actor.angle,false,5);return 2;
+    case 'cat':shoot(actor,actor.angle,false,15);return 1.5;
+    case 'tank':
+      shoot(actor,actor.angle,false,(actor===player?tankMode:!actor.onFoot)?8:4);
+      return actor.rapidUntil>time?.1:.6;
+    case 'gamer':
+      for(let i=-2;i<=2;i++)shoot(origin,origin.angle+i*.12,false,2);
+      return .65;
+    case 'soldier': {
+      const armored=(actor===player?mech:actor.mech)>0;
+      shoot(actor,actor.angle+rand(-.035,.035),false,armored?2:10);
+      return armored?.10:2;
+    }
+    default:shoot(actor,actor.angle,false,2);return .14;
+  }
+}
 function updateHud(){meteorGas.hud();$('#hp').style.width=(100*Math.max(0,player.hp)/player.max)+'%';$('#hpText').textContent=Math.max(0,Math.ceil(player.hp))+' / '+player.max;$('#count').textContent=enemies.length;$('#tip').textContent=player.webTimer>0?'CAUGHT IN A WEB: '+Math.ceil(player.webTimer)+'s':enemyControl>0?'MIND CONTROLLED: '+Math.ceil(enemyControl)+'s':selected===4&&grassAt(controlled||player)>=0?'HIDDEN IN A BOX':map.craters&&grassAt(controlled||player)>=0?'HIDDEN IN A CRATER': 'WASD to move · Mouse to aim & fire · Space for special';if(zombieApocalypse.active() && grassAt(controlled||player)>=0)$('#tip').textContent='HIDDEN IN THE BUSHES';if(prizePile.contains(controlled||player))$('#tip').textContent='HIDDEN IN THE STUFFIES';$('#charge').style.width=(100*(1-cooldown/(snackRivals.kits[hero]?.recharge??10)))+'%';$('#specialText').innerHTML=hero==='soldier'?(mech>0?(rocketsReady?'ROCKETS READY':'MECH '+Math.ceil(mech)+'s'):(cooldown<=0?'MECH READY':Math.ceil(cooldown)+'s')):(cooldown<=0?'READY <kbd>SPACE</kbd>':Math.ceil(cooldown)+'s');document.querySelector('.special span').textContent=snackRivals.kits[hero]?HERO_DETAILS[hero].special.toUpperCase():hero==='bob'?'PAINTBRUSH BURST':hero==='dude'?'GIANT CONTROLLER':hero==='army'?'AIRSTRIKE':hero==='cat'?'STUNNING LICK':hero==='tank'?'TANK SPECIAL':hero==='soldier'?'MECH / ROCKETS':hero==='gamer'?'CONTROL':'GUMMY GRENADE';document.querySelector('.health span').textContent=snackRivals.kits[hero]?snackRivals.kits[hero].name.toUpperCase():hero==='bob'?'BOB':hero==='dude'?'SUPER DUDE':hero==='army'?'ARMY SECRETARY':hero==='cat'?'CAT':hero==='tank'?'TANKY':hero==='soldier'?'SOLDIER':hero==='gamer'?'GAMER':'GUMMY';if(hero==='bob')$('#tip').textContent='NEXT: '+(bobNext==='brush'?'PAINTBRUSH (25)':'THE STARE (10)')+' · SPACE: PAINTBRUSH BURST';if(hero==='agent' && player.jawbreakers>0){
  $('#specialText').textContent=player.jawbreakers+' / '+snackRivals.kits.agent.magazine+' JAWBREAKERS';
  $('#charge').style.width=(100*player.jawbreakers/snackRivals.kits.agent.magazine)+'%';
@@ -957,14 +1031,14 @@ if(selected===4){for(const a of [player,...enemies]){a.webTimer=Math.max(0,(a.we
 if(player.hp>0){
 let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+moveTouch.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+moveTouch.y,l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}player.stun=Math.max(0,(player.stun||0)-dt);if((controlled||player).webTimer>0||player.stun>0){dx=0;dy=0}if(enemyControl>0&&!(controlled||player).webTimer){dx=Math.cos(time*2);dy=Math.sin(time*2)}if(controlled)move(controlled,dx*220*dt,dy*220*dt);else if(!zenSensei.busy(player)&&!vampire.busy(player))move(player,dx*220*(inEnemyPuddle(player)?.75:1)*dt,dy*220*(inEnemyPuddle(player)?.75:1)*dt);const aimOrigin=controlled||player;aimOrigin.angle=pointerAimAngle(aimOrigin);if(touchShooting())aimTouch.angle=aimOrigin.angle;if(zenSensei.busy(player))zenSensei.step(player,dt);
 else if(vampire.busy(player))vampire.step(player,dt);
-else if(!prizePile.choosing&&enemyControl<=0&&player.stun<=0&&shootingInput()&&fireTimer<=0){if(hero==='zen')fireTimer=zenSensei.strike(player);else if(hero==='vampire')fireTimer=vampire.strike(player);else if(hero==='bomber')fireTimer=bomber.toss(player);else if(snackRivals.kits[hero])fireTimer=snackRivals.fire(player,hero,dt);else if(hero==='bob'){shoot(player,player.angle,false,bobNext==='brush'?25:10,false,false,bobNext);bobNext=bobNext==='brush'?'stare':'brush';fireTimer=.65}else if(hero==='dude'){for(let i=0;i<10;i++)shoot(player,player.angle+(i-4.5)*.075,false,20);fireTimer=.8}else if(hero==='army'){shoot(player,player.angle,false,5);fireTimer=2}else if(hero==='cat'){shoot(player,player.angle,false,15);fireTimer=1.5}else if(hero==='tank'){shoot(player,player.angle,false,tankMode?8:4);fireTimer=player.rapidUntil>time?.1:.6}else if(hero==='gamer'){for(let i=-2;i<=2;i++)shoot(aimOrigin,aimOrigin.angle+i*.12,false,2);fireTimer=.65}else{shoot(player,hero==='gummy'?player.angle:player.angle+rand(-.035,.035),false,hero==='soldier'?(mech>0?2:10):2);fireTimer=hero==='soldier'?(mech>0?.10:2):.14}}
+else if(!prizePile.choosing&&enemyControl<=0&&player.stun<=0&&shootingInput()&&fireTimer<=0){fireTimer=fighterAttack(player,hero,dt,pointerAimPoint(),aimOrigin)}
 }
 aimTouch.tapped=false;
 friendMatch.driveGuest(dt);
 for(const e of enemies){
 const cityPartner=e.partnerOffset!==undefined;
 if(cityPartner && e.spawnUntil>time)continue;
-if(e.kind==='tank')e.special=e.rapidReadyAt===undefined?e.special-dt:e.rapidReadyAt-time;e.stun=Math.max(0,(e.stun||0)-dt);if(e.hp<=0||e===controlled||e.controlLink||e.stun>0||friendMatch.isGuestActor(e))continue;e.hit=Math.max(0,e.hit-dt);e.fire-=dt;e.turn-=dt;
+if(e.kind==='tank')e.special=e.rapidReadyAt===undefined?e.special-dt:e.rapidReadyAt-time;e.stun=Math.max(0,(e.stun||0)-dt);if(e.hp<=0||e===controlled||e.controlLink||e.remoteCaster||e.stun>0||friendMatch.isGuestActor(e))continue;e.hit=Math.max(0,e.hit-dt);e.fire-=dt;e.turn-=dt;
 if(e.kind==='zen'||e.kind==='vampire'){
   e.special-=dt;
   const kit=e.kind==='zen'?zenSensei:vampire;
@@ -1163,7 +1237,7 @@ function drawCandyRemains(remains) {
 function draw(){let cw=canvas.width,ch=canvas.height;ctx.clearRect(0,0,cw,ch);updateCamera(cw,ch);ctx.save();ctx.translate(cw/2+(shake?rand(-shake,shake):0),ch/2+(shake?rand(-shake,shake):0));ctx.scale(camera.scale,camera.scale);ctx.translate(-camera.x,-camera.y);world();meteorGas.drawArea(ctx);prizePile.draw();giveaway.drawMarks();if(selected<4 && !backyard.ready() && !(selected===3 && pizzaArcade.ready()))drawBattleSceneryEdges();if(selected===5){for(const [i,{x,y}] of golferPositions().entries()){circle(x,y,13,'#f0ba8f');rr(x-10,y+9,20,18,5,i%2?'#f36e6e':'#f1e0a4');ctx.strokeStyle='#eee5c9';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+9,y+5);ctx.lineTo(x+23,y+26);ctx.lineTo(x+30,y+26);ctx.stroke()}}for(const a of allies){if((teamBattle.active?sideOf(a)!==0:a.enemy) && grassAt(a)>=0)continue;if(a.pet){snackRivals.drawUnit(a);continue}const art=battleFighters.appearance(a,'soldier',false);
 if(art)battleFighters.draw(a,false,'soldier',art,.55);
 else {circle(a.x,a.y-4,7,'#866b4f');circle(a.x,a.y-12,5,'#cf9c73');rr(a.x-6,a.y-18,12,5,2,'#687946')}
-rr(a.x-15,a.y-36,30,4,2,'#263f42');rr(a.x-14,a.y-35,28*Math.max(0,a.hp/50),2,1,teamBattle.active?teamBattle.colors[sideOf(a)]:a.enemy?'#ff7b70':'#a8f27b')}for(const strike of airstrikes){circle(strike.x,strike.y,10,'#59685c');circle(strike.x,strike.y-10-(2-strike.t)*10,8,'#eeeecc88');ctx.strokeStyle='#ffb45a';ctx.beginPath();ctx.arc(strike.x,strike.y,90,0,TAU);ctx.stroke();for(let i=-1;i<=1;i++){let px=strike.x+i*40+(2-strike.t)*45,py=strike.y-120+i*12;ctx.fillStyle='#e7e1c7';ctx.fillRect(px-12,py-3,24,6);ctx.fillRect(px-3,py-10,6,20)}}for(const remains of candyRemains)drawCandyRemains(remains);if(tankGhost){rr(tankGhost.x-23,tankGhost.y-20,46,40,8,'#596e4f');rr(tankGhost.x-5,tankGhost.y-6,35,12,4,'#96a879')}for(const p of puddles)moveArt.splatter(p);for(const g of grenades){if(g.attachedTo)continue;if(g.bomber){bomber.drawProjectile(g);continue}if(g.hankBomb){hank.drawBomb(g);continue}if(g.dude){pizzaArcade.drawController(g,true);continue}if(!g.bobBomb){moveArt.throwBear(g);continue}circle(g.x+3,g.y+6,12,'#294e4055');circle(g.x,g.y,12,g.bobBomb?'#f5bd4c':'#f25c7e');circle(g.x-4,g.y-4,4,'#ffc0c0');ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.fillText(Math.ceil(g.t),g.x,g.y+4)}if(player){for(const e of enemies)if(arenaOverview.watching||grassAt(e)<0||e===controlled||((teamBattle.active || zombieApocalypse.active()) && sideOf(e)===0))character(e,false);character(player,true);meteorGas.drawZombies()}for(const g of grenades)if(g.attachedTo)moveArt.throwBear(g);giveaway.drawAir();bomber.drawRaids();for(const b of bullets){if(b.rocket){moveArt.rocket(b)}else if(b.prize){giveaway.drawShot(b)}else if(b.hankRound){hank.drawShot(b)}else if(b.snack){snackRivals.drawShot(b)}else if(b.padIndex!==undefined||b.dude){pizzaArcade.drawController(b)}else if(b.bobType==='stare'){drawStare(b)}else if(b.bobType==='brush'){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx));rr(-15,-2,23,4,2,'#aa6534');rr(3,-5,6,10,2,'#e5d6b8');rr(8,-6,7,12,3,b.color);rr(10,-3,7,3,1,b.color);ctx.restore()}else{circle(b.x,b.y,7,'#443c3a88');circle(b.x,b.y,5,b.color);circle(b.x-1,b.y-2,2,'#fff8')}}for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/p.max);if(p.pixel){ctx.fillStyle=p.color;ctx.fillRect(p.x-p.r/2,p.y-p.r/2,p.r,p.r)}else circle(p.x,p.y,p.r,p.color)}ctx.globalAlpha=1;arenaOverview.drawMark();ctx.restore();arenaOverview.drawMap()}
+rr(a.x-15,a.y-36,30,4,2,'#263f42');rr(a.x-14,a.y-35,28*Math.max(0,a.hp/50),2,1,teamBattle.active?teamBattle.colors[sideOf(a)]:a.enemy?'#ff7b70':'#a8f27b')}for(const strike of airstrikes){circle(strike.x,strike.y,10,'#59685c');circle(strike.x,strike.y-10-(2-strike.t)*10,8,'#eeeecc88');ctx.strokeStyle='#ffb45a';ctx.beginPath();ctx.arc(strike.x,strike.y,90,0,TAU);ctx.stroke();for(let i=-1;i<=1;i++){let px=strike.x+i*40+(2-strike.t)*45,py=strike.y-120+i*12;ctx.fillStyle='#e7e1c7';ctx.fillRect(px-12,py-3,24,6);ctx.fillRect(px-3,py-10,6,20)}}for(const remains of candyRemains)drawCandyRemains(remains);for(const tankGhost of friendMatch.ghosts()){rr(tankGhost.x-23,tankGhost.y-20,46,40,8,'#596e4f');rr(tankGhost.x-5,tankGhost.y-6,35,12,4,'#96a879')}for(const p of puddles)moveArt.splatter(p);for(const g of grenades){if(g.attachedTo)continue;if(g.bomber){bomber.drawProjectile(g);continue}if(g.hankBomb){hank.drawBomb(g);continue}if(g.dude){pizzaArcade.drawController(g,true);continue}if(!g.bobBomb){moveArt.throwBear(g);continue}circle(g.x+3,g.y+6,12,'#294e4055');circle(g.x,g.y,12,g.bobBomb?'#f5bd4c':'#f25c7e');circle(g.x-4,g.y-4,4,'#ffc0c0');ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.fillText(Math.ceil(g.t),g.x,g.y+4)}if(player){for(const e of enemies)if(arenaOverview.watching||grassAt(e)<0||e===controlled||((teamBattle.active || zombieApocalypse.active()) && sideOf(e)===0))character(e,false);character(player,true);meteorGas.drawZombies()}for(const g of grenades)if(g.attachedTo)moveArt.throwBear(g);giveaway.drawAir();bomber.drawRaids();for(const b of bullets){if(b.rocket){moveArt.rocket(b)}else if(b.prize){giveaway.drawShot(b)}else if(b.hankRound){hank.drawShot(b)}else if(b.snack){snackRivals.drawShot(b)}else if(b.padIndex!==undefined||b.dude){pizzaArcade.drawController(b)}else if(b.bobType==='stare'){drawStare(b)}else if(b.bobType==='brush'){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx));rr(-15,-2,23,4,2,'#aa6534');rr(3,-5,6,10,2,'#e5d6b8');rr(8,-6,7,12,3,b.color);rr(10,-3,7,3,1,b.color);ctx.restore()}else{circle(b.x,b.y,7,'#443c3a88');circle(b.x,b.y,5,b.color);circle(b.x-1,b.y-2,2,'#fff8')}}for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/p.max);if(p.pixel){ctx.fillStyle=p.color;ctx.fillRect(p.x-p.r/2,p.y-p.r/2,p.r,p.r)}else circle(p.x,p.y,p.r,p.color)}ctx.globalAlpha=1;arenaOverview.drawMark();ctx.restore();arenaOverview.drawMap()}
 function resize(){let d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(canvas.clientWidth*d);canvas.height=Math.round(canvas.clientHeight*d)}window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(canvas);resize();function frame(t){let dt=Math.min((t-last)/1000||0,.04);last=t;arenaOverview.update(dt,t);if(state==='playing'&&!friendMatch.guest)update(dt);else if(state==='result')advanceCandyRemains(dt);friendMatch.tick(t);draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
 window.addEventListener('keydown',e=>{if(e.target&&(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable))return;keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();if(e.code==='Space'&&!e.repeat)grenade();if(e.key==='Escape')togglePause()});window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 function trackPointer(e, point) {

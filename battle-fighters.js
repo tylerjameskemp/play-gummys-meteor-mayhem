@@ -91,7 +91,7 @@ const battleFighters = (() => {
     if (!actor.zombie) {
       if (kind==='agent' && actor.jawbreakers>0) art=agentBazooka;
       if (kind==='soldier' && (isPlayer ? mech : actor.mech)>0) art=soldierMech;
-      if (kind==='tank' && (!isPlayer || tankMode)) art=tankVehicle;
+      if (kind==='tank' && (isPlayer ? tankMode : !actor.onFoot)) art=tankVehicle;
     }
     return art && art.image.complete && art.image.naturalWidth>0 ? art : null;
   }

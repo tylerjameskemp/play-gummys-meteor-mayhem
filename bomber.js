@@ -135,5 +135,6 @@ const bomber = (() => {
     move(actor,Math.cos(actor.angle)*travel,Math.sin(actor.angle)*travel);
   }
 
-  return {name,grenadeDamage,bombDamage,interval,recharge,toss,land,update,drawProjectile,drawRaids,pose,fight,reset(){raids=[];}};
+  return {pack:()=>raids.map(({owner,...effect})=>effect), receive(data){raids=data;},
+    name,grenadeDamage,bombDamage,interval,recharge,toss,land,update,drawProjectile,drawRaids,pose,fight,reset(){raids=[];}};
 })();

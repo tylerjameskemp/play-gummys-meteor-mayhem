@@ -48,7 +48,7 @@ const prizePile = (() => {
     const bounds = canvas.getBoundingClientRect();
     const x = camera.x + ((e.clientX-bounds.left)*canvas.width/bounds.width-canvas.width/2)/camera.scale;
     const y = camera.y + ((e.clientY-bounds.top)*canvas.height/bounds.height-canvas.height/2)/camera.scale;
-    if (place(player,x,y)) {
+    if (friendMatch.guest ? canPlace(x,y) && friendMatch.placePile(x,y) : place(player,x,y)) {
       retry = false;
       if (!remaining(player)) cancel();
     } else retry = true;
@@ -80,6 +80,13 @@ const prizePile = (() => {
     ctx.fillStyle = '#ffffff24'; ctx.lineWidth = 2.5; ctx.setLineDash([7,5]);
     ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,TAU); ctx.fill(); ctx.stroke(); ctx.restore();
   }
-  return {reset,cancel,toggle,contains,remaining,deployRival,placeFromPointer,draw,
+  return {place,
+    pack:actor=>piles.map(({x,y,owner})=>({x,y,mine:actor===owner})),
+    receive(data){
+      piles.length=0;
+      for(const {x,y,mine} of data)piles.push({x,y,owner:mine?player:null});
+      if(choosing&&!remaining(player))cancel();
+    },
+    reset,cancel,toggle,contains,remaining,deployRival,placeFromPointer,draw,
     get choosing(){return choosing},get retry(){return retry}};
 })();

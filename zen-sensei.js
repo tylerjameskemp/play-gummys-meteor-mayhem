@@ -50,14 +50,14 @@ const zenSensei = (() => {
     if (invulnerable(actor)) return;
     if (actor.zenMeditatingUntil) {
       actor.zenMeditatingUntil = 0;
-      if (actor !== player) {
+      if (actor !== player && !friendMatch.isGuestActor(actor)) {
         const target = opponentInFront(actor, actor.angle, chargeDistance, -1);
         if (target) actor.angle = Math.atan2(target.y-actor.y,target.x-actor.x);
       }
       actor.zenAttackAngle = actor.angle;
       actor.zenChargeLeft = chargeDistance;
     }
-    if (actor===player) {
+    if (actor===player || friendMatch.isGuestActor(actor)) {
       const turn = actor.angle-actor.zenAttackAngle;
       const shortestTurn = Math.atan2(Math.sin(turn),Math.cos(turn));
       const limit = chargeTurnRate*dt;

@@ -43,6 +43,37 @@ window.christmasEvent = (() => {
     refreshShop();
     start({withZombiePartners:true});
   }
+  const calendar=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+  const today=()=>calendar.format(new Date());
+  function dailyAvailable(){
+    return !!season() && (!winter.claimed || winter.claimed<today());
+  }
+  function claimDaily(){
+    if(!dailyAvailable())return 'Already collected today!';
+    const day=today();
+    // Another tab may already have opened this delivery.
+    try{
+      const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+      if(saved?.christmas?.claimed>=day)return 'Already collected today!';
+    }catch{return 'Could not read your save. Please try again.'}
+    const previous=winter.claimed;
+    const gems=Math.random()<.10?5:0;
+    const missing=['gummy','tank'].filter(k=>!winter.owned.includes(k));
+    const skin=Math.random()<.01?missing[Math.floor(Math.random()*missing.length)]:null;
+    winter.claimed=day;
+    progress.coins+=50;
+    progress.gems+=gems;
+    if(skin)winter.owned.push(skin);
+    if(!saveProgress()){
+      winter.claimed=previous;
+      progress.coins-=50;
+      progress.gems-=gems;
+      if(skin)winter.owned.pop();
+      return 'Could not save. Please try again.';
+    }
+    refreshShop();
+    return '🎁 +50 coins'+(gems?' · +5 gems':'')+(skin==='gummy'?' · Gingerbread Gummy!':skin==='tank'?' · Santa Tanky!':'');
+  }
   function unlockSecret(){
     updateSeason();
     if(!lastYear)return;
@@ -142,6 +173,6 @@ window.christmasEvent = (() => {
   setInterval(updateSeason,30000);
   document.addEventListener('visibilitychange',updateSeason);
   if(trial)open();
-  return {unlockSecret,step,snow,inVillage:()=>village && !!season(),leave(){village=false;preview=null},
+  return {dailyAvailable,claimDaily,unlockSecret,step,snow,inVillage:()=>village && !!season(),leave(){village=false;preview=null},
     skin:kind=>(preview===kind || winter.owned.includes(kind))?art[kind]:null};
 })();

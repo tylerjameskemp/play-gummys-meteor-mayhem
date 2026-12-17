@@ -4,6 +4,22 @@ window.squadLobby=(()=>{
   const slots=[$('#squadLeft'),$('#squadRight')];
   const normalPlay=play.innerHTML;
   let party=null;
+  // Source rectangles follow the transparent gutters between the poses.
+  const portraits=new Map();
+  function register(file,kinds,split=0){
+    const image=new Image();
+    kinds.forEach((kind,i)=>{
+      const w=kinds.length===1?1254:627;
+      const y=i<2?0:split,h=i<2?(split||1254):1254-split;
+      portraits.set(kind,{image,file,x:i%2*w,y,w,h});
+    });
+  }
+  register('rare-stage',['soldier','gamer']);
+  register('stage-0',['agent','army','principal','teacher'],618);
+  register('stage-1',['banana','cat','chuck','pizzeria'],616);
+  register('stage-2',['bomber','vampire','zen','hank'],619);
+  register('stage-3',['bob','dude','jack','commander'],605);
+  register('stage-4',['tank']);
   function paint(canvas,kind,attempt=0){
     if(!attempt && canvas.dataset.kind!==kind){
       canvas.dataset.kind=kind;
@@ -14,6 +30,20 @@ window.squadLobby=(()=>{
       // Display the full-resolution portrait directly and clear the previous fighter.
       canvas.width=canvas.height=384;
       return;
+    }
+    const portrait=portraits.get(kind);
+    if(portrait){
+      const {image,file,x,y,w,h}=portrait;
+      if(image.complete&&image.naturalWidth){
+        const size=Math.max(w,h);
+        canvas.width=canvas.height=size;
+        canvas.getContext('2d').drawImage(image,x,y,w,h,(size-w)/2,size-h,w,h);
+        return;
+      }
+      if(!attempt){
+        image.addEventListener('load',()=>paint(canvas,kind,1),{once:true});
+        if(!image.src)image.src='hero-art/'+file+'.png';
+      }
     }
     const art=battleFighters.appearance({},kind,false);
     if(!art){
@@ -110,7 +140,7 @@ window.squadLobby=(()=>{
   const assets={};
   function loadWinter(){
     if(assets.valley)return;
-    for(const name of ['valley','pine','helpers']){
+    for(const name of ['valley','pine','helpers','return','workshop']){
       const image=assets[name]=new Image();
       image.onload=()=>{land=null;layoutKey=''};
       image.src='christmas-art/'+name+'.png';
@@ -231,7 +261,11 @@ window.squadLobby=(()=>{
     });
     for(const walker of walkers){
       const {right,body}=walker;
-      const side=Math.min(195,w*.24,Math.max(65,h*.39));
+      const side=Math.min(155,w*.19,h*.30);
+      const castle=Math.min(side*1.75,h*.375,w*.26);
+      walker.home=castle*.49;
+      walker.floor=h-castle*.08;
+      if(assets.workshop.naturalWidth)g.drawImage(assets.workshop,right?w-castle:0,h-castle,castle,castle);
       walker.side=side;
       body.style.width=body.style.height=side+'px';
       const hat=right?'greenHat':'redHat', gift=right?'redGift':'greenGift';
@@ -248,31 +282,67 @@ window.squadLobby=(()=>{
     layer.append(body);
     return {right,body};
   });
+  const daily=document.createElement('button');
+  daily.type='button';
+  daily.className='daily-gift';
+  daily.textContent='Daily reward';
+  daily.hidden=true;
+  daily.onclick=()=>{
+    notice.textContent=christmasEvent.claimDaily();
+    clearTimeout(timer);
+    timer=setTimeout(()=>notice.textContent='',4500);
+    available=christmasEvent.dailyAvailable();daily.hidden=!available;
+  };
+  layer.append(daily);
+  let started,delivered=false,available=false,nextCheck=0;
   function walk(now){
-    if(!assets.helpers.naturalWidth)return;
+    if(!assets.helpers.naturalWidth||!assets.return.naturalWidth||!assets.workshop.naturalWidth)return;
     const w=layer.clientWidth,h=layer.clientHeight;
+    started??=now;
+    if(now>=nextCheck){
+      available=christmasEvent.dailyAvailable();
+      nextCheck=now+1000;
+    }
+    const secret=step>=6;
     for(const walker of walkers){
-      const {right,body,side}=walker;
-      const travel=Math.max(0,w*.31-side*.83);
-      const duration=Math.max(1600,travel/side*(right?1850:1550));
-      const phase=reduced.matches?0:(now/duration+(right?.73:0))%2;
-      const distance=travel*(1-Math.abs(phase-1));
-      const dir=(right?-1:1)*(phase<1?1:-1);
-      const x=(right?w:0)+(right?-1:1)*(side*.42+distance);
-      const stride=Math.floor(distance/(side*.14));
-      const frame=[0,1,2,1][stride%4];
-      const y=h-side-(frame===1?side*.018:0);
-      if(walker.frame!==frame){
+      const {right,home,body,side,floor}=walker;
+      const travel=w*.5-home-side*.48;
+      const duration=Math.max(1900,travel/side*1200);
+      const cycle=duration*2+1900;
+      const t=Math.max(0,now-started-(right?400:0))%cycle;
+      const dropping=duration+750;
+      const carrying=t<dropping||secret||reduced.matches;
+      const pos=(secret||reduced.matches) ? .44 : Math.max(0,Math.min(1,carrying?t/duration:1-(t-dropping)/duration));
+      if(right&&(t>=dropping||reduced.matches))delivered=true;
+      const dir=(right?-1:1)*(carrying?1:-1);
+      const x=right?w-home-travel*pos:home+travel*pos;
+      const frame=[0,1,2,1][Math.floor(travel*pos/(side*.14))%4];
+      const scale=Math.min(1,.45+pos*3);
+      const y=floor+(h-floor)*pos-side-(frame===1?side*.018:0);
+      if(walker.frame!==frame||walker.carrying!==carrying){
         const brush=body.getContext('2d');
         brush.clearRect(0,0,512,512);
-        brush.drawImage(assets.helpers,frame*512,right?512:0,512,512,0,0,512,512);
-        walker.frame=frame;
+        brush.drawImage(carrying?assets.helpers:assets.return,frame*512,right?512:0,512,512,0,0,512,512);
+        walker.frame=frame;walker.carrying=carrying;
       }
-      body.style.transform='translate('+(x-side/2)+'px,'+y+'px) scaleX('+dir+')';
+      body.style.opacity=Math.min(1,pos*12);
+      body.style.transform='translate('+(x-side/2)+'px,'+y+'px) scale('+dir*scale+','+scale+')';
       const hat=buttons.get(right?'greenHat':'redHat'),gift=buttons.get(right?'redGift':'greenGift');
+      hat.hidden=pos<.15;gift.hidden=!carrying||hat.hidden;
       hat.style.left=x-dir*side*.1+'px';hat.style.top=y+side*.14+'px';
       gift.style.left=x+dir*side*.19+'px';gift.style.top=y+side*.45+'px';
+      const parcel=walker.parcel??=document.createElement('span');
+      if(!parcel.className){
+        parcel.className='parcel '+(right?'red':'green');
+        layer.append(parcel);
+      }
+      const drop=Math.max(0,Math.min(1,(t-dropping)/340));
+      parcel.hidden=carrying||(!available&&t>dropping+1100);
+      parcel.style.left=w*.5+(right?1:-1)*side*.29+'px';
+      parcel.style.bottom=side*(.41-.25*drop*drop)+'px';
+      parcel.style.width=side*.29+'px';
     }
+    daily.hidden=!available||!delivered||secret;
   }
   function draw(now){
     requestAnimationFrame(draw);

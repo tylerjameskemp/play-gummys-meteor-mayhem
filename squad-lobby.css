@@ -108,3 +108,24 @@
   box-shadow:0 0 14px #85fff7,inset 0 0 8px #85fff7;
 }
 .sugar-sky:has(.snow-scene:not([hidden]))::after {display:none}
+#squadStage .workshop-elf {transform-origin:50% 100%}
+#squadStage .winter-puzzle .daily-gift {
+  bottom:0;left:50%;transform:translateX(-50%);z-index:4;
+  padding:5px 12px;min-height:38px;white-space:nowrap;
+  color:#361448;background:linear-gradient(#fff290,#ffb51c);
+  border:3px solid #391755;border-radius:12px;box-shadow:0 3px #321447;
+  font:1000 clamp(12px,2vmin,20px)/1 system-ui;text-transform:uppercase;
+}
+#squadStage .daily-gift:before {content:'🎁 '}
+#squadStage .winter-puzzle [hidden] {display:none}
+#squadStage:has(.daily-gift:not([hidden])):has(.winter-puzzle:not([hidden])) .lobby-fighter-label {bottom:43px;pointer-events:none}
+.parcel {position:absolute;aspect-ratio:1;transform:translateX(-50%);border-radius:12%;
+ background:linear-gradient(90deg,transparent 40%,#ffd45a 40% 60%,transparent 60%),
+ linear-gradient(#ffdc5e 20%,#0003 20% 27%,transparent 27%),#00885e;box-shadow:0 3px 5px #16093888}
+.parcel.red {background-color:#d72449}
+.winter-prize {z-index:6}
+
+@media(max-height:600px) {
+  #squadStage:has(.daily-gift:not([hidden])):has(.winter-puzzle:not([hidden])) .lobby-fighter-label {bottom:40px;padding:0 5px}
+  #squadStage:has(.daily-gift:not([hidden])) .lobby-fighter-label small {display:none}
+}

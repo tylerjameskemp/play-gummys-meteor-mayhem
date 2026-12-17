@@ -18,7 +18,7 @@ const gummyFriends = (() => {
   const matches = document.querySelector('#friendBrawls');
   const launch = document.querySelector('#friendsLaunch');
   const squadStart = document.querySelector('#startHordeSquad');
-  const browserOnline = location.protocol !== 'file:';
+  const browserOnline = location.protocol !== 'file:' && !localTester.testingUrl;
   let session, me, refreshTask, syncTask, profileTask, connecting;
   const rooms=new Map();
   let outgoingSquad=[], joinAttempt=0;
@@ -376,7 +376,7 @@ const gummyFriends = (() => {
         else if(!closeTasks.has(id))closeRoom(id);
       }
       render(data);
-      if (connecting || state!=='menu' ||
+      if (connecting || friendMatch.staged || state!=='menu' ||
         document.querySelector('#playerProfileDialog[open], #gameUpdate[open]')) return;
       for (const invite of data.brawls) {
         if (state!=='menu' || invite.status!=='accepted' || rooms.has(invite.id) || !joining.has(invite.id) || closing.has(invite.id)) continue;
@@ -415,6 +415,7 @@ const gummyFriends = (() => {
       rooms.set(invite.id,invite);
       if (squadMode(invite.mode)) status.textContent='Waiting for the squad…';
       friendMatch.connect(connection,invite.host===me.id,invite.mapIndex,invite.username,reason=>{
+        window.squadLobby?.clear();
         rooms.delete(invite.id);
         closeRoom(invite.id);
         if (reason) {
@@ -423,9 +424,10 @@ const gummyFriends = (() => {
         }
         sync().catch(()=>{});
       },()=>{
+        window.squadLobby?.clear();
         for (const pending of outgoingSquad) if (!rooms.has(pending.id)) closeRoom(pending.id);
         dialog.close();
-      },{mode:invite.mode,ownName:me.username,reopen,onWaiting:(ready,required)=>{
+      },{mode:invite.mode,ownName:me.username,reopen,onLobby:window.squadLobby?.stage,onWaiting:(ready,required)=>{
         if (squadMode(invite.mode)) status.textContent=`Waiting for friends · ${ready} of ${required} connected`;
         squadStart.hidden=!squadMode(invite.mode)||ready===0;
         squadStart.textContent=invite.mode==='horde'?'START HORDE WITH JOINED FRIENDS':'START WITH A BOT';
@@ -452,7 +454,7 @@ const gummyFriends = (() => {
   dialog.addEventListener('close',()=>{
     closePicker();
     squadStart.hidden=true;
-    if (state==='menu' && (friendMatch.waiting || connecting)) {
+    if (state==='menu' && !friendMatch.staged && (friendMatch.waiting || connecting)) {
       joinAttempt++;
       if(connecting)closeRoom(connecting);
       const pending=outgoingSquad.filter(invite=>!rooms.has(invite.id));

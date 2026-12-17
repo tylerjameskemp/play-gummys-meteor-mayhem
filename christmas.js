@@ -43,6 +43,21 @@ window.christmasEvent = (() => {
     refreshShop();
     start({withZombiePartners:true});
   }
+  function unlockSecret(){
+    updateSeason();
+    if(!lastYear)return;
+    const missing=['gummy','tank'].filter(kind=>!winter.owned.includes(kind));
+    if(!missing.length)return 'Both Christmas skins already collected!';
+    const count=winter.owned.length;
+    winter.owned.push(...missing);
+    if(!saveProgress()){
+      winter.owned.length=count;
+      return 'Could not save. Please try again.';
+    }
+    refreshShop();
+    return '🎁 Secret found! Gingerbread Gummy + Santa Tanky'
+      +(progress.unlocked.includes('tank')?'':' · Unlock Tanky to wear his skin');
+  }
   function buy(kind,coins){
     updateSeason();
     const wallet=coins?winter:progress, field=coins?'balance':'trophies', price=coins?100:500;
@@ -127,6 +142,6 @@ window.christmasEvent = (() => {
   setInterval(updateSeason,30000);
   document.addEventListener('visibilitychange',updateSeason);
   if(trial)open();
-  return {step,snow,inVillage:()=>village && !!season(),leave(){village=false;preview=null},
+  return {unlockSecret,step,snow,inVillage:()=>village && !!season(),leave(){village=false;preview=null},
     skin:kind=>(preview===kind || winter.owned.includes(kind))?art[kind]:null};
 })();

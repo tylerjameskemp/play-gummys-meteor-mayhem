@@ -79,7 +79,18 @@ const friendMatch = (()=>{
     return {x,y,angle:pointerAimAngle(controlled||player),aim:pointerAimPoint(),fire:player.hp>0&&!prizePile.choosing&&shootingInput(),command};
   }
 
+  // Only stage a party when everyone supports the lobby. Older clients still
+  // enter directly, and the original ready handshake stays alive until Play.
+  function stageParty(){
+    if(!match.onLobby||![...peers].every(p=>p.supportsLobby))return beginRound();
+    match.staged=true;
+    match.onLobby(true,[...peers].map(p=>({...p.choice,name:p.name})),match.mode,match.arena);
+  }
+  function startParty(){
+    if(match?.hosting&&match.staged&&!match.running)beginRound();
+  }
   function beginRound() {
+    match.staged=false;
     battleMode.value=zombieMode(match.mode)?'zombies':match.mode;
     hordeSelected=match.mode==='horde';
     selectMap(match.arena);
@@ -240,7 +251,7 @@ const friendMatch = (()=>{
   function snapshot(peer) {
     const other=[{...player,kind:hero,mech,rockets:rocketsReady,onFoot:!tankMode},...enemies.filter(actor=>actor!==peer.actor)];
     return {
-      sequence:++peer.sequence, held:match.remaining, lastCommand:peer.lastCommand, time, player:pick(peer.actor,actorFields), enemies:pack(other,actorFields),
+      feedback:peer.feedback?.splice(0),sequence:++peer.sequence, held:match.remaining, lastCommand:peer.lastCommand, time, player:pick(peer.actor,actorFields), enemies:pack(other,actorFields),
       allies:pack(allies,actorFields), bullets:pack(bullets,shotFields), grenades:pack(grenades,grenadeFields),
       gasStartedAt:meteorGas.startedAt, zombies:pack(meteorGas.zombies,zombieFields),
       puddles:pack(puddles,effectFields), particles:pack(particles.slice(-32),effectFields), strikes:pack(airstrikes,effectFields),
@@ -310,6 +321,10 @@ const friendMatch = (()=>{
     match.ghosts=frame.ghosts;
     bobNext=player.bobNext?'stare':'brush';
     prizePile.receive(frame.piles||[]);
+    for(const event of frame.feedback||[]){
+      if(event.heal)combatFeedback.heal();
+      else combatFeedback.hit(event,event.damage,event.ko);
+    }
     bomber.receive(frame.raids||[]);
     giveaway.receive(frame.drops||[]);
     if (match.mode==='horde') match.interval=clamp(frame.interval||updateInterval,updateInterval,432);
@@ -332,18 +347,28 @@ const friendMatch = (()=>{
     if (!match.hosting) {
       if (event==='snapshot' && body) applySnapshot(body,peer);
       if (event==='waiting') peer.lastSeen=performance.now();
+      if(event==='lineup'&&!match.running&&match.onLobby&&Array.isArray(body?.friends)){
+        peer.lastSeen=performance.now();
+        if(!match.staged){
+          match.staged=true;
+          const others=body.friends.slice(0,9).map(f=>({...loadout(f?.kind,f?.level),name:String(f?.name||'Friend').slice(0,24)}));
+          match.onLobby(false,others,match.mode,match.arena);
+        }
+      }
       return;
     }
     if (event==='ready') {
       peer.lastSeen=performance.now();
       if (match.running) return;
+      if(match.staged)return;
+      peer.supportsLobby=body?.lobby===true;
       if (!peer.ready) peer.choice=loadout(body?.kind,body?.level);
       peer.ready=true;
       const total=readyCount();
       match.onWaiting(total,match.required);
       if (total===match.required) {
         if (match.mode==='horde') startHorde();
-        else beginRound();
+        else stageParty();
       }
     } else if (event==='input' && body && Number.isFinite(body.angle) && Number.isFinite(body.x) && Number.isFinite(body.y)) {
       peer.lastSeen=performance.now();
@@ -365,10 +390,10 @@ const friendMatch = (()=>{
     }
   }
 
-  function connect(connection,host,mapIndex,name,ended,started,{mode='teams',ownName,onWaiting=()=>{},reopen}={}) {
+  function connect(connection,host,mapIndex,name,ended,started,{mode='teams',ownName,onWaiting=()=>{},onLobby,reopen}={}) {
     if (!match) {
       const required=mode==='horde'?zombieApocalypse.maxHordeGuests:mode==='zombies'?2:1;
-      match={choice:loadout(hero,progress.levels[hero]),hosting:host,arena:mapIndex,mode,name:ownName,onStart:started,onWaiting,running:false,required,interval:updateInterval,
+      match={choice:loadout(hero,progress.levels[hero]),hosting:host,arena:mapIndex,mode,name:ownName,onStart:started,onWaiting,onLobby,running:false,required,interval:updateInterval,
         previous:{hero,selected,mode:battleMode.value,hordeSelected,again:$('#again').innerHTML,quit:$('#quit').textContent}};
       intervalStamp=command=0;
     }
@@ -454,14 +479,14 @@ const friendMatch = (()=>{
     if(!match?.hosting||match.mode!=='zombies'||match.running||!readyCount())return false;
     for(const peer of peers)if(!peer.ready)closePeer(peer,undefined,true);
     match.fillSquad=true;
-    beginRound();
+    stageParty();
     return true;
   }
 
   function startHorde() {
     if (!match?.hosting || match.mode!=='horde' || match.running || !readyCount() || !zombieApocalypse.hordeSchedule().live) return false;
     for (const peer of peers.values()) if (!peer.ready) closePeer(peer,undefined,true);
-    beginRound();
+    stageParty();
     return true;
   }
 
@@ -478,7 +503,7 @@ const friendMatch = (()=>{
     if (match?.hosting && match.mode==='horde' && match.running) {
       zombieApocalypse.replaceGuest(peer.actor);
       closePeer(peer,undefined,false);
-    } else if (match?.hosting && zombieMode(match.mode) && !match.running && peers.size>1) {
+    } else if (match?.hosting && zombieMode(match.mode) && !match.running && !match.staged && peers.size>1) {
       closePeer(peer,reason,false);
       match.onWaiting(readyCount(),match.required);
     } else menu(reason);
@@ -504,11 +529,14 @@ const friendMatch = (()=>{
     for (const peer of peers.values()) {
       if (match.hosting) {
         if (match.running) peer.connection.send('snapshot',snapshot(peer));
-        else if (zombieMode(match.mode)) peer.connection.send('waiting');
+        else if(match.staged){
+          const friends=[{...match.choice,name:match.name},...[...peers].filter(p=>p!==peer).map(p=>({...p.choice,name:p.name}))];
+          peer.connection.send('lineup',{friends});
+        }else if (zombieMode(match.mode)) peer.connection.send('waiting');
       } else if (match.running) {
         peer.connection.send('input',{...controls(),missingFrames:!!match.remaining});
         aimTouch.tapped=false;
-      } else peer.connection.send('ready',match.choice);
+      } else peer.connection.send('ready',{...match.choice,lobby:!!match.onLobby});
     }
   }
 
@@ -531,7 +559,7 @@ const friendMatch = (()=>{
   function peerFor(actor) {
     for (const peer of peers.values()) if (peer.actor===actor) return peer;
   }
-  return {connect,tick,configureFighters,driveGuest,leave,startHorde,startZombieSquad,ghosts,
+  return {connect,startParty,tick,configureFighters,driveGuest,leave,startHorde,startZombieSquad,ghosts,
     placePile(x,y){peers.values().next().value.connection.send('pile',{x,y});return true;},
     useGuestSuper(){
       if(!match?.running||match.hosting||match.recovering||state!=='playing'||player.hp<=0)return;
@@ -543,6 +571,12 @@ const friendMatch = (()=>{
       peers.values().next().value.connection.send('ping',{id});
       return true;
     },
+    feedback(actor,event){
+      const peer=peerFor(actor);
+      if(!peer)return;
+      peer.feedback??=[];
+      if(peer.feedback.length<12)peer.feedback.push(event);
+    },
     isGuestActor:actor=>Boolean(peerFor(actor)),
     recordKnockout(actor){const peer=peerFor(actor); if(peer)peer.knockouts++;},
     clearGuestRecharge(actor){const peer=peerFor(actor); if(peer){actor.fire=actor.special=actor.mech=0;peer.lastCommand=peer.input.command;peer.taps=peer.tapWait=0;peer.ghost=null;}},
@@ -550,6 +584,7 @@ const friendMatch = (()=>{
     checkConnection,
     get guest(){return Boolean(match&&!match.hosting);},
     get mode(){return match?.mode;},
+    get staged(){return Boolean(match?.staged);},
     get waiting(){return Boolean(match&&!match.running);},
     get active(){return Boolean(match);}
   };

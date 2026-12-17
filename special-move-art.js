@@ -43,6 +43,10 @@ const moveArt = (() => {
     if (g.attachedTo) {
       ctx.save();
       ctx.translate(g.x+14,g.y-27);
+      const pulse=1+.12*Math.sin(24*g.t);
+      ctx.scale(pulse,pulse);
+      ctx.beginPath();ctx.arc(0,0,19,-Math.PI/2,-Math.PI/2+Math.PI*g.t);
+      ctx.lineWidth=4;ctx.strokeStyle=g.t<.5?'#ff4167':'#ffe474';ctx.stroke();
       ctx.rotate(.18);
       ctx.drawImage(bear,-13,-16,26,32);
       ctx.restore();

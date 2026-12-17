@@ -110,7 +110,9 @@
     background-position: 50% 42%;
   }
   .lobby-side { display: contents; }
-  .lobby-fighter { grid-column: 1; grid-row: 2; align-self: end; justify-self: end; max-width: 65%; }
+  /* Keep the fighter and both friend slots in the same full-height row. */
+  #squadStage { grid-template-rows: minmax(0,1fr); }
+  #squadStage > .lobby-fighter { grid-column: 2; grid-row: 1; max-width: 100%; }
   .lobby-nav { grid-row: 3; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
   .lobby-nav button { justify-content: center; padding-inline: 5px; gap: 5px; }
   .lobby-nav :is(.lobby-icon,.friends-icon) { width: 24px; height: 24px; }

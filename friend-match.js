@@ -17,7 +17,7 @@ const gummyMatchRelay = {
       const relay={
         receive(){}, disconnected(){},
         send(event,payload={}) {
-          if (socket.bufferedAmount<65536) transmit(topic,'broadcast',{type:'broadcast',event,payload},String(++serial));
+          if (event==='leave'||socket.bufferedAmount<16384) transmit(topic,'broadcast',{type:'broadcast',event,payload},String(++serial));
         },
         close(){socket.close();}
       };
@@ -54,7 +54,7 @@ const gummyMatchRelay = {
 };
 
 const friendMatch = (()=>{
-  const updateInterval=55;
+  const updateInterval=65;
   const onlineRoster=['gummy','soldier','bob','tank','army'];
   const peers=new Map();
   // Only exchange a roster ID and level. The host calculates HP and all damage.
@@ -85,6 +85,7 @@ const friendMatch = (()=>{
     hero=match.choice.kind;
     show('#lobby',false);
     match.running=true;
+    shake=0;
     start({horde:match.mode==='horde',withZombiePartners:match.mode==='horde'});
     $('#again').textContent='BACK TO LOBBY';
     $('#quit').textContent='LEAVE BRAWL';
@@ -220,16 +221,28 @@ const friendMatch = (()=>{
   const shotFields=['x','y','vx','vy','radius','originX','originY','color','rocket','bobType','snack','padIndex','dude','hankRound','prize'];
   const grenadeFields=['x','y','t','bomber','color','gummy','hankBomb','bobBomb','dude','attachedTo'];
   const effectFields=['x','y','r','t','life','max','color','pixel','w','h'];
-  const pick=(value,fields)=>Object.fromEntries(fields.filter(key=>value[key]!=null).map(key=>[key,key==='attachedTo'?!!value[key]:key==='vampireSuper'?{phase:value[key]?.phase}:value[key]]));
+  // Keep clocks exact. Subpixel precision is enough for drawing moving objects.
+  const spatial=new Set(['x','y','vx','vy','r','originX','originY','walkPhase','angle','walkAngle','hit','life','t']);
+  function pick(value,fields){
+    const result={};
+    for(const key of fields){
+      const field=value[key];
+      if(field==null)continue;
+      if(key==='attachedTo')result[key]=true;
+      else if(key==='vampireSuper')result[key]={phase:field.phase};
+      else result[key]=spatial.has(key)&&typeof field==='number'?Math.round(field*100)/100:field;
+    }
+    return result;
+  }
   const pack=(values,fields)=>values.slice(-200).map(value=>pick(value,fields));
 
   function snapshot(peer) {
     const other=[{...player,kind:hero,mech,rockets:rocketsReady,onFoot:!tankMode},...enemies.filter(actor=>actor!==peer.actor)];
     return {
-      time, player:pick(peer.actor,actorFields), enemies:pack(other,actorFields),
+      sequence:++peer.sequence, time, player:pick(peer.actor,actorFields), enemies:pack(other,actorFields),
       allies:pack(allies,actorFields), bullets:pack(bullets,shotFields), grenades:pack(grenades,grenadeFields),
       gasStartedAt:meteorGas.startedAt, zombies:pack(meteorGas.zombies,zombieFields),
-      puddles:pack(puddles,effectFields), particles:pack(particles,effectFields), strikes:pack(airstrikes,effectFields),
+      puddles:pack(puddles,effectFields), particles:pack(particles.slice(-32),effectFields), strikes:pack(airstrikes,effectFields),
       ping:arenaOverview.sharedMark(peer.actor),
       ghosts:ghosts().map(({x,y})=>({x,y})), piles:prizePile.pack(peer.actor), raids:bomber.pack(), drops:giveaway.pack(),
       steering:peer.actor.controlLink?.target.brawlId, controlLeft:Math.max(0,(peer.actor.controlLink?.endsAt||0)-time),
@@ -240,10 +253,35 @@ const friendMatch = (()=>{
     };
   }
 
+  // Only the joining screen blends positions. Damage, respawns and teleports
+  // still come directly from the host, even after a burst of delayed packets.
+  function blendPositions(frame,now){
+    const previous=new Map([...enemies,player,...meteorGas.zombies].map(a=>[a.brawlId,a]));
+    match.motion=[];
+    match.blendAt=now;
+    match.blendDuration=clamp(now-match.receivedAt,35,Math.min(120,match.interval*1.35));
+    for(const actor of [frame.player,...frame.enemies,...(frame.zombies||[])]){
+      const old=previous.get(actor.brawlId);
+      if(!old||actor.brawlId==null||old.kind!==actor.kind||old.hp<=0||actor.hp<=0||
+        old.spawnUntil!==actor.spawnUntil||dist(old,actor)>90)continue;
+      match.motion.push({actor,x:old.x,y:old.y,dx:actor.x-old.x,dy:actor.y-old.y});
+      actor.x=old.x;actor.y=old.y;
+    }
+  }
+
   function applySnapshot(frame, peer) {
     if (!frame.player||!Number.isFinite(frame.player.x)||!Array.isArray(frame.enemies)) return;
     if (zombieMode(match.mode) && !frame.apocalypse) return;
+    if(Number.isInteger(frame.sequence)){
+      if(frame.sequence<=peer.sequence)return;
+      peer.sequence=frame.sequence;
+    }
+    const now=performance.now();
+    peer.lastSeen=now;
     if (!match.running) beginRound();
+    else if(state==='playing'&&!frame.result)blendPositions(frame,now);
+    else match.motion=null;
+    match.receivedAt=now;
     time=frame.time;
     player=frame.player;
     enemies=frame.enemies;
@@ -283,7 +321,7 @@ const friendMatch = (()=>{
   function receive(peer,event,body) {
     if (event==='leave') { disconnect(peer,'Your friend left the brawl.'); return; }
     if (!match.hosting) {
-      if (event==='snapshot' && body) { peer.lastSeen=performance.now(); applySnapshot(body,peer); }
+      if (event==='snapshot' && body) applySnapshot(body,peer);
       if (event==='waiting') peer.lastSeen=performance.now();
       return;
     }
@@ -326,7 +364,7 @@ const friendMatch = (()=>{
     if (match.running || match.mode!==mode || match.arena!==mapIndex || match.hosting!==host ||
         peers.size>=(host?match.required:1)) throw Error('The current brawl is already full.');
     const peer={connection,name,onEnd:ended,lastSeen:performance.now(),ready:false,
-      lastCommand:0,knockouts:0,input:{x:0,y:0,angle:0,fire:false,command:0}};
+      sequence:0,lastCommand:0,knockouts:0,input:{x:0,y:0,angle:0,fire:false,command:0}};
     peers.set(connection,peer);
     connection.receive=(event,body)=>receive(peer,event,body);
     connection.disconnected=()=>disconnect(peer,'Lost the match connection.');
@@ -362,9 +400,22 @@ const friendMatch = (()=>{
 
   function tick(now) {
     if (!match) return;
-    const timeout=match.running?8500:18000;
+    if(match.motion){
+      const fraction=clamp((now-match.blendAt)/match.blendDuration,0,1);
+      for(const {actor,x,y,dx,dy} of match.motion){
+        actor.x=x+dx*fraction;actor.y=y+dy*fraction;
+      }
+      if(fraction===1)match.motion=null;
+    }
+    const timeout=match.running?12000:18000;
+    let slow=false;
     for (const peer of peers.values()) {
-      if (now-peer.lastSeen>timeout && state!=='result') { disconnect(peer,'The other player is no longer connected.'); return; }
+      if (now-peer.lastSeen>1500)slow=true;
+      if (now-peer.lastSeen>timeout && state!=='result') { disconnect(peer,'Connection lost. Open Friends and send a fresh invite.'); return; }
+    }
+    if(match.running&&match.slow!==slow){
+      match.slow=slow;
+      $('#brawlConnection').hidden=!slow;
     }
     const interval=match.mode==='horde'?(match.hosting?hordeInterval():match.interval):updateInterval;
     if (now-intervalStamp<(match.running?interval:750)) return;
@@ -384,6 +435,7 @@ const friendMatch = (()=>{
     if (!match) return;
     const {previous}=match;
     match=null;
+    $('#brawlConnection').hidden=true;
     $('#again').innerHTML=previous.again;
     $('#quit').textContent=previous.quit;
     controlled=null;controlTime=0;

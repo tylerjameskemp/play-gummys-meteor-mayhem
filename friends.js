@@ -324,8 +324,8 @@ const gummyFriends = (() => {
     if (!dialog.open) dialog.showModal();
     let connection;
     try {
-      const token=await accessToken();
-      connection=await gummyMatchRelay.open(host,key,token,invite.id);
+      const reopen=async()=>gummyMatchRelay.open(host,key,await accessToken(),invite.id);
+      connection=await reopen();
       if (attempt!==joinAttempt || state!=='menu' || closing.has(invite.id)) {
         connection.close();
         closeRoom(invite.id);
@@ -344,7 +344,7 @@ const gummyFriends = (() => {
       },()=>{
         for (const pending of outgoingSquad) if (!rooms.has(pending.id)) closeRoom(pending.id);
         dialog.close();
-      },{mode:invite.mode,ownName:me.username,onWaiting:(ready,required)=>{
+      },{mode:invite.mode,ownName:me.username,reopen,onWaiting:(ready,required)=>{
         if (invite.mode!=='teams') status.textContent=`Waiting for friends · ${ready} of ${required} connected`;
         squadStart.hidden=invite.mode!=='horde'||ready===0;
       }});

@@ -1,0 +1,121 @@
+#passOpen,#mayhemPass button{font:clamp(16px,2.6vmin,26px)/1 var(--display);color:white;text-transform:uppercase;background:#543bb7;border:3px solid #170b3c;border-radius:13px;box-shadow:inset 0 3px #fff4,inset 0 -5px #170b3c44,0 3px #170b3c;cursor:pointer}
+#passOpen{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-height:46px;padding:5px;background:linear-gradient(135deg,#8d30e5,#4433be);font-size:clamp(14px,1.45vw,21px)}
+#passOpen img{width:clamp(24px,3.2vw,44px)}
+#passOpen small,#mayhemPass small{display:block;font:900 clamp(10px,1.6vmin,15px)/1.15 system-ui;margin-top:3px}
+#passOpen.ready,#mayhemPass .pass-card.ready small{background:linear-gradient(#fff797,#ffb320);color:#34174f}
+#mayhemPass{margin:auto;padding:clamp(10px,2vmin,26px);width:min(1180px,97vw);max-width:none;max-height:96dvh;border:3px solid #ae81ff;border-radius:22px;color:white;background:radial-gradient(ellipse at 15% 0,#ad37e9,transparent 65%),linear-gradient(150deg,#5526ad,#201151);box-shadow:0 10px #140932,0 18px 65px #05051999;text-align:center;overflow:auto}
+#mayhemPass::backdrop{background:#0c062ada}
+#mayhemPass header,#mayhemPass footer,.pass-meter,#passWallet{display:flex;align-items:center;gap:clamp(5px,1.5vw,17px)}
+#mayhemPass h1{font:clamp(22px,5vmin,54px)/1 var(--display);text-transform:uppercase;margin:0;transform:skew(-5deg);text-shadow:0 4px #29114c}
+#mayhemPass em{font-style:normal;color:#ffdf49}
+#mayhemPass header button,#mayhemPass footer button{width:44px;height:42px;font:900 32px/.8 system-ui;padding:0 0 7px;flex:none}
+#passWallet{margin-left:auto;background:#210d4f;border-radius:10px;padding:7px;gap:4px;font:900 clamp(12px,2vmin,20px) system-ui}
+#passWallet img{width:1.25em}
+.pass-meter{background:#201044;padding:9px 14px;margin-top:15px;border-radius:12px;font:900 clamp(11px,2vmin,18px) system-ui}
+.pass-meter progress{flex:1;width:0;min-width:0;height:18px;accent-color:#72ffac}
+#passGuide,#passMessage{font:800 clamp(12px,2vmin,18px)/1.25 system-ui}
+#passGuide{margin:9px auto 13px;color:#eee0ff}
+.pass-board{display:flex;--slot:clamp(120px,25dvh,212px);--rail:40px;--tile:clamp(112px,17vmin,173px)}
+#passRoad{display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-color:#b38cf9 #2c175d;flex:1;padding:5px 0 11px}
+.pass-column,.pass-tiers{display:grid;grid-template-rows:var(--slot) var(--rail) var(--slot);align-items:stretch}
+.pass-column{flex:0 0 var(--tile);scroll-snap-align:start;background:linear-gradient(transparent calc(50% - 6px),#f6a322 0 calc(50% + 6px),transparent 0)}
+.pass-column.earned{background:linear-gradient(transparent calc(50% - 6px),#ffcb38 0 calc(50% + 6px),transparent 0)}
+.pass-column>b{place-self:center;background:#321566;border:3px solid #bc89f7;border-radius:50%;width:32px;line-height:26px;font-weight:1000}
+.earned>b{background:#ffdc50;color:#361143;border-color:#fff1a5}
+.pass-tiers{margin:5px 4px 0 0;flex:0 0 clamp(68px,11vw,142px)}
+.pass-tiers>div{display:grid;align-content:center;background:linear-gradient(#ffb323,#f76526);border-radius:14px;font:clamp(13px,2.5vmin,27px) var(--display);text-shadow:0 2px #35105e}
+.pass-tiers span{font:900 clamp(28px,6vmin,60px)/1 system-ui;color:#fff4be}
+.pass-tiers>div+div{grid-row:3;background:linear-gradient(#34b7fb,#3845be)}
+#mayhemPass .pass-card{min-width:0;margin:0 4px;padding:6px 3px 9px;display:grid;grid-template-rows:minmax(0,1fr) auto auto;place-items:center;gap:3px;background:radial-gradient(ellipse at 50% 32%,#4888eb,#372597);opacity:1;cursor:default;font-size:clamp(14px,2.3vmin,22px)}
+#mayhemPass .pass-card.pro{background:radial-gradient(ellipse at 50% 32%,#df66fb,#7424bd)}
+#mayhemPass .pass-card.ready{border-color:#ffef66;cursor:pointer}
+#mayhemPass .pass-card.collected{background:#194875}
+.pass-card img,.pass-skin{min-height:0;height:100%;width:90%;object-fit:contain;filter:drop-shadow(0 3px 2px #16053988)}
+.pass-skin{aspect-ratio:1/1.06;width:auto;max-width:95%;border:3px solid #ffe583;border-radius:14px;aspect-ratio:1}
+
+.pass-check{font:1000 42px system-ui;color:#74ffa3}
+#mayhemPass .pass-card small{padding:4px 7px;border-radius:6px;background:#170d4488}
+#mayhemPass footer{justify-content:space-between;margin-top:8px}
+#passMessage,#passEarned{color:#ffe873}
+#passEarned{font:900 15px system-ui;margin-top:10px}
+@media(max-aspect-ratio:4/5){
+  #passOpen{grid-row:3;grid-column:1;width:49%;justify-self:end;align-self:end;z-index:2;min-height:42px;margin-bottom:6px}
+  #lobby #snowOpen{grid-column:1/-1;width:49%;justify-self:start;min-height:42px}
+  #lobby:not(:has(#snowOpen:not([hidden]))) #passOpen{grid-row:4;grid-column:1;justify-self:center}
+  #lobby:not(:has(#snowOpen:not([hidden]))) .lobby-tools{grid-row:5}
+  #lobby:not(:has(#snowOpen:not([hidden]))) .lobby-bottom{grid-row:6}
+  #passOpen img{width:24px}
+}
+@media(max-height:530px){
+  #mayhemPass{padding:6px 10px}
+  #mayhemPass header button,#mayhemPass footer button{height:32px}
+  #passGuide{margin:5px}
+  #passRoad{padding:5px 0;scrollbar-width:none}
+  .pass-meter{padding:4px 10px;margin-top:5px}
+  .pass-board{--slot:clamp(80px,calc(48dvh - 100px),140px);--rail:30px}
+  #mayhemPass footer{margin-top:0}
+  #mayhemPass .pass-card{padding:3px 2px 6px;gap:0}
+  #passOpen{min-height:37px;padding:2px}
+}
+#mayhemPass{background:radial-gradient(circle at 50% 55%,#d22ffc6b,transparent 65%),repeating-linear-gradient(125deg,#fff0 0 37px,#ffffff06 37px 50px),linear-gradient(155deg,#7f22da,#371281 75%);border-color:#bd81ff}
+#mayhemPass header{background:#180c46;padding:5px 8px;border-radius:12px;box-shadow:0 3px #100837}
+#mayhemPass .pass-card,.pass-tiers>div{position:relative;isolation:isolate;overflow:hidden;text-shadow:0 2px 1px #230747;border:3px solid #220841;box-shadow:inset 0 3px #ffffff50,inset 0 -5px #21074942,0 3px #1b0739}
+#mayhemPass .pass-card::before,.pass-tiers>div::before{content:'';position:absolute;inset:0;z-index:-1;background:repeating-conic-gradient(from 12deg at 50% 36%,#fff1 0deg 12deg,transparent 12deg 30deg)}
+#mayhemPass .pass-card.ready{border-color:#ffea50;box-shadow:0 0 12px #ffdf27,inset 0 2px white}
+#mayhemPass .pass-card.ready small{text-shadow:none}
+#mayhemPass .pass-card.collected:enabled{cursor:pointer}
+.pass-column>b{border-color:#ffdc59;background:#281044;box-shadow:0 2px 0 2px #230444}
+.pass-column.earned>b{background:#ffdc50}
+.pass-card img{transform:rotate(-7deg);max-height:100%}
+.pass-column:last-child .pass-card{background:radial-gradient(#ffda33,#f65b16)}
+.pass-column:last-child button:disabled:not(.collected){background:radial-gradient(#ffda33,#f65b16)!important}
+.pass-tiers>div:first-child span{color:#fff6bf}
+@media(max-height:530px){#mayhemPass header{padding:0 5px}.pass-column>b{width:26px;line-height:20px;font-size:13px}}
+.wardrobe{margin:14px 0;padding:10px;border-radius:14px;background:#1d1038;color:white;font:clamp(18px,2.5vmin,25px)/1 var(--display)}
+#skinStatus{float:right;font:800 13px system-ui;color:#81ffdc}
+#skinChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(96px,30%),1fr));gap:6px;margin-top:9px}
+#skinChoices button{display:grid;grid-template-rows:auto 1fr auto;align-items:center;justify-items:center;gap:4px;min-width:0;padding:4px 2px 7px;color:white;font:800 12px/1.1 system-ui;text-transform:none;opacity:1;border:2px solid #7656ad;border-radius:12px;background:radial-gradient(ellipse at 50% 35%,#a770ff,#45248c 70%)}
+#skinChoices canvas{height:clamp(68px,12vmin,117px);width:100%;object-fit:contain;filter:drop-shadow(0 3px 2px #190935aa)}
+#skinChoices button[aria-pressed=true]{background:radial-gradient(#22b9c8,#075376);border-color:#5effd4}
+#skinChoices small{padding:5px 6px;background:#ffda50;color:#31144f;border-radius:6px;font:900 11px system-ui}
+#skinChoices button:disabled small{background:#2b164f;color:white}
+#skinChoices button[aria-pressed=true] small{background:#7bffdc}
+#heroes .map[data-outfit]{position:relative}
+#heroes .map[data-outfit]::after{content:attr(data-outfit);position:absolute;inset:5px auto auto 5px;opacity:1;pointer-events:none;font:900 11px system-ui;padding:4px 7px;color:#153757;background:#70ffdb;border-radius:6px}
+#detailArt.wearing-skin{background:radial-gradient(ellipse at 50% 55%,#95e7fc,#4a68d7 54%,#221a68)}
+#detailArt.wearing-skin #detailPortrait,#detailArt.wearing-skin::after{display:none}
+/* The arena's global canvas rule sets display:block even on hidden canvases. */
+#detailOutfit[hidden]{display:none}
+#detailOutfit:not([hidden]){display:block;height:auto;aspect-ratio:1;width:100%;padding:3%;filter:drop-shadow(0 6px 4px #160b4677)}
+
+/* Rainbow medallion shared by the wallet, price buttons and results. */
+.skin-coin,#shopSkins button.priced::before{
+  display:inline-grid;place-items:center;flex:none;width:1.5em;height:1.5em;
+  border:2px solid #fff29b;border-radius:50%;vertical-align:middle;
+  background:conic-gradient(#ff4771,#ffcf33,#92f748,#30e7d9,#4c89ff,#ca58ff,#ff4771);
+  box-shadow:0 2px #9e5086,0 0 0 2px #351446,inset 0 0 2px 2px #fff8;
+  font-style:normal;color:white;text-shadow:0 1px 2px #28183f;
+}
+.skin-coin::before,#shopSkins button.priced::before{content:'✦'}
+#skinEarned:not([hidden]){margin-top:7px;font:900 15px system-ui;color:#fff}
+#skinShelf{margin:0 auto 20px;max-width:1150px;text-align:center;padding:10px;border:3px solid #27102d;border-radius:18px;background:linear-gradient(125deg,#5023a3,#301349 65%,#602270);box-shadow:inset 0 3px #c687ff,0 5px #1c0c2b;color:#fff}
+#skinShelf header,#skinShelf h2{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#skinShelf h2{font:clamp(22px,4vmin,36px)/1 var(--display);text-transform:uppercase;margin:0;text-shadow:0 3px #240d47}
+#skinShelf h2 i{font-size:.68em}
+#skinShelf button{color:#341243;border:2px solid #220d3e;background:linear-gradient(#ffed8b,#ffb523);border-radius:10px;box-shadow:inset 0 2px #fff7,0 3px #210e3d;font:clamp(16px,2.2vmin,21px)/1 var(--display);text-transform:uppercase;min-height:40px;cursor:pointer;padding:4px 10px}
+#skinShelf header button{width:44px;font:900 30px/.8 system-ui;padding-bottom:9px;color:white;background:#793bd3}
+#skinNotice{font:800 clamp(12px,1.9vmin,16px) system-ui;color:#ffe991;margin:4px 0 8px}
+#shopSkins{display:flex;gap:9px;overflow-x:auto;scroll-snap-type:x proximity;padding:3px 0 10px;scrollbar-color:#c381fc #29123e}
+#shopSkins article{flex:0 0 clamp(144px,24vmin,208px);display:grid;grid-template-rows:2.3em auto 1fr auto;align-items:center;gap:4px;scroll-snap-align:start;border-radius:14px;border:3px solid #160d33;box-shadow:inset 0 3px #fff6,0 3px #13072f;background:repeating-conic-gradient(from 5deg at 50% 40%,#fff1 0deg 12deg,transparent 12deg 30deg),radial-gradient(ellipse at 50% 40%,#fff9ec,var(--glow) 39%,#34154f 77%);padding:6px 7px 10px;text-shadow:0 2px 3px #1b073a}
+#shopSkins small{font:900 12px/1.05 system-ui}
+#shopSkins canvas{width:100%;height:clamp(88px,18vmin,150px);object-fit:contain;filter:drop-shadow(0 4px 3px #24083caa)}
+#shopSkins strong{font:clamp(16px,2.6vmin,23px)/1 var(--display);text-transform:uppercase;margin:0 0 5px}
+#shopSkins button{display:flex;align-items:center;justify-content:center;gap:8px}
+#shopSkins button:disabled{cursor:default;opacity:1;background:#2d1856;color:#ffe8fe}
+#shopScreen .shop-links{gap:3px}
+@media(max-width:940px){#shopScreen .shop-wallet em{display:none}#shopScreen .shop-links button{padding-inline:5px}}
+@media(max-width:680px){#shopScreen .shop-links{display:grid;grid-template-columns:repeat(4,1fr)}#shopScreen .shop-links button{font-size:12px;min-height:30px;padding:0}#shopScreen .shop-links button:last-child{grid-column:span 2}#shopScreen .shop-header{height:auto}#shopScreen .shop-wallet{gap:4px;flex-wrap:wrap}#shopScreen .shop-wallet span{padding:3px 6px}}
+@media(max-width:680px){
+  #shopScreen .shop-wallet{flex:1 0 100%;justify-content:center;margin:0}
+  #shopScreen .shop-header{flex-wrap:wrap}
+}

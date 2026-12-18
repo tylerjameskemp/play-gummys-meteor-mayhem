@@ -58,14 +58,15 @@ const friendMatch = (()=>{
   const onlineRoster=['gummy','soldier','bob','tank','army'];
   const peers=new Set();
   const holdMs=90000, silenceMs=1500;
-  // Only exchange a roster ID and level. The host calculates HP and all damage.
-  function loadout(kind,level){
+  // Only exchange a roster ID, cosmetic and level. The host calculates HP and all damage.
+  function loadout(kind,level,outfit){
+    if(!['pass','winter','frost','shop'].includes(outfit))outfit=undefined;
     return HERO_TYPES.includes(kind)
-      ? {kind,level:Number.isInteger(level)?clamp(level,1,10):1}
+      ? {kind,...(outfit?{outfit}:{}),level:Number.isInteger(level)?clamp(level,1,10):1}
       : {kind:'gummy',level:1};
   }
   function equip(actor,choice){
-    actor.kind=choice.kind;
+    actor.kind=choice.kind;actor.outfit=choice.outfit;
     actor.hp=actor.max=heroHealth(choice.kind,choice.level);
   }
   let match, command=0, intervalStamp=0;
@@ -224,7 +225,7 @@ const friendMatch = (()=>{
     return [tankGhost,...Array.from(peers.values(),p=>p.ghost)].filter(Boolean);
   }
 
-  const actorFields=['x','y','r','hp','max','side','kind','angle','hit','lastWalk','walkPhase','walkAngle','brawlId',
+  const actorFields=['x','y','r','hp','max','side','kind','outfit','angle','hit','lastWalk','walkPhase','walkAngle','brawlId',
     'bobNext','rockets','onFoot','rapidReadyAt','shieldReadyAt','jawbreakers','lastThrow','captionUntil','commandLine',
     'zenStrike','zenStrikeUntil','zenMeditatingUntil','zenAttackAngle','zenChargeLeft',
     'vampireSuper','vampireBiteUntil','vampireBiteAngle','bomberThrow','bomberAngle','bomberThrowUntil',
@@ -351,7 +352,7 @@ const friendMatch = (()=>{
         peer.lastSeen=performance.now();
         if(!match.staged){
           match.staged=true;
-          const others=body.friends.slice(0,9).map(f=>({...loadout(f?.kind,f?.level),name:String(f?.name||'Friend').slice(0,24)}));
+          const others=body.friends.slice(0,9).map(f=>({...loadout(f?.kind,f?.level,f?.outfit),name:String(f?.name||'Friend').slice(0,24)}));
           match.onLobby(false,others,match.mode,match.arena);
         }
       }
@@ -362,7 +363,7 @@ const friendMatch = (()=>{
       if (match.running) return;
       if(match.staged)return;
       peer.supportsLobby=body?.lobby===true;
-      if (!peer.ready) peer.choice=loadout(body?.kind,body?.level);
+      if (!peer.ready) peer.choice=loadout(body?.kind,body?.level,body?.outfit);
       peer.ready=true;
       const total=readyCount();
       match.onWaiting(total,match.required);
@@ -393,7 +394,7 @@ const friendMatch = (()=>{
   function connect(connection,host,mapIndex,name,ended,started,{mode='teams',ownName,onWaiting=()=>{},onLobby,reopen}={}) {
     if (!match) {
       const required=mode==='horde'?zombieApocalypse.maxHordeGuests:mode==='zombies'?2:1;
-      match={choice:loadout(hero,progress.levels[hero]),hosting:host,arena:mapIndex,mode,name:ownName,onStart:started,onWaiting,onLobby,running:false,required,interval:updateInterval,
+      match={choice:loadout(hero,progress.levels[hero],globalThis.mayhemPass?.selectedSkin(hero)),hosting:host,arena:mapIndex,mode,name:ownName,onStart:started,onWaiting,onLobby,running:false,required,interval:updateInterval,
         previous:{hero,selected,mode:battleMode.value,hordeSelected,again:$('#again').innerHTML,quit:$('#quit').textContent}};
       intervalStamp=command=0;
     }

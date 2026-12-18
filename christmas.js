@@ -119,7 +119,7 @@ window.christmasEvent = (() => {
         button('Or 100 Santa Coins','pay',()=>buy(kind,true),winter.balance<100);
       }
       const note=document.createElement('small');
-      note.textContent=!unlocked?'Skin only · Unlock Tanky to wear it':owned?'✓ Skin equipped':'';
+      note.textContent=!unlocked?'Skin only · Unlock Tanky to wear it':owned?(window.mayhemPass && window.mayhemPass.selectedSkin(kind)!=='winter'?'Owned · Equip in Heroes':'✓ Skin equipped'):'';
       card.append(note);
     });
     play.disabled=!ready;
@@ -162,6 +162,7 @@ window.christmasEvent = (() => {
         art[vehicle?'tank':'gummy']=entry;
       }));
       ready=true;
+      window.squadLobby?.refresh();
       $('#snowStatus').textContent=trial?'Separate test save · Try either skin for free.':'Hard waves · Hide in the candy canes! Earn Santa Coins through Dec 26.';
       render();
     } catch {
@@ -174,5 +175,6 @@ window.christmasEvent = (() => {
   document.addEventListener('visibilitychange',updateSeason);
   if(trial)open();
   return {dailyAvailable,claimDaily,unlockSecret,step,snow,inVillage:()=>village && !!season(),leave(){village=false;preview=null},
+    costume:kind=>{if(!loading)loadArt();return art[kind]},
     skin:kind=>(preview===kind || winter.owned.includes(kind))?art[kind]:null};
 })();

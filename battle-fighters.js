@@ -82,8 +82,10 @@ const battleFighters = (() => {
 
   function appearance(actor, kind, isPlayer) {
     if(kind==='unicorse')return unicorse;
-    const skin = isPlayer && window.christmasEvent?.skin(kind);
-    if (skin && (kind !== 'tank' || tankMode)) {
+    const skin = isPlayer
+      ? (!window.mayhemPass || window.mayhemPass.selectedSkin(kind)==='winter') && window.christmasEvent?.skin(kind)
+      : !actor.zombie && actor.outfit==='winter' && window.christmasEvent?.costume(kind);
+    if (skin && (kind !== 'tank' || (isPlayer?tankMode:!actor.onFoot))) {
       if (kind === 'tank') skin.roll(actor.walkPhase || 0);
       return skin;
     }
@@ -670,6 +672,11 @@ const battleFighters = (() => {
     return origin;
   }
 
+  // The soldier's side-on idle frame stacks both arms on the near shoulder.
+  // Use the three-quarter stance so the pistol and resting glove stay separate.
+  function stanceRow(kind,row,walking,vehicle){
+    return kind==='soldier' && !walking && !vehicle && row===0 ? 1 : row;
+  }
   function draw(actor, isPlayer, kind, art, sizeScale = 1) {
     const walking = time - (actor.lastWalk ?? -1) < .12;
     const zen = kind==='zen';
@@ -707,8 +714,11 @@ const battleFighters = (() => {
       ctx.stroke();
     }
     ctx.globalAlpha = grassAt(actor) >= 0 ? .83 : 1;
+    const outfit=isPlayer?window.mayhemPass?.selectedSkin(kind):actor.outfit;
+    const dress=image=>!actor.zombie && (outfit==='pass'||outfit==='frost'||outfit==='shop') && window.mayhemPass
+      ? window.mayhemPass.palette(image,kind,outfit) : image;
     if(kind==='unicorse'){
-      const sprite=unicorse.frame(actor,walking);
+      const sprite=dress(unicorse.frame(actor,walking));
       ctx.scale(Math.cos(angle)>0?-1:1,1);
       ctx.imageSmoothingEnabled=false;
       if(actor.hit>0)ctx.filter='brightness(1.5)';
@@ -729,13 +739,14 @@ const battleFighters = (() => {
     if (vehicle && walking) ctx.rotate(Math.sin(phase)*.025);
     const atlasPose = isVampire ? vampire.pose(actor,walking) : isBomber ? bomber.pose(actor,walking) : zen ? pose : undefined;
     const sx = (running ? stride : turning ? Number(vertical<0) : atlasPose!==undefined ? atlasPose%3 : vehicle ? row : col)*192;
-    const sy = (running ? row : turning ? pose-4 : atlasPose!==undefined ? Math.floor(atlasPose/3) : vehicle ? 0 : row)*192;
+    const sy = (running ? row : turning ? pose-4 : atlasPose!==undefined ? Math.floor(atlasPose/3) : vehicle ? 0 : stanceRow(kind,row,walking,vehicle))*192;
     const flightLift = bat ? 17+2*Math.sin(time*25) : 0;
     const top = -size+(zen ? 6 : 8)*fighterScale+(turning&&pose===4?8:0)-flightLift;
     if ((teamBattle.active || zombieApocalypse.active()) && !actor.zombie) {
       teamBattle.drawOutline(image,sx,sy,192,192,size,top,sideOf(actor));
     }
-    const sprite = actor.zombie ? zombieSheet(image,kind,running) : image;
+    const sprite = actor.zombie ? zombieSheet(image,kind,running) :
+      dress(image);
     ctx.drawImage(sprite,sx,sy,192,192,-size/2,top,size,size);
     ctx.restore();
     if ((kind==='tank' && actor.shieldUntil>time) || actor===controlled || (isPlayer && enemyControl>0)) {
@@ -748,5 +759,5 @@ const battleFighters = (() => {
     }
   }
 
-  return {appearance, draw, muzzle, fighterScale};
+  return {appearance, draw, muzzle, fighterScale, stanceRow};
 })();

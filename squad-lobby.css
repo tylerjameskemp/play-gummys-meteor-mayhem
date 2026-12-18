@@ -98,9 +98,6 @@
   padding:12px;border-radius:15px;box-shadow:0 5px #160e35;
   font:900 clamp(14px,2.5vmin,22px)/1.3 system-ui;
 }
-#squadStage canvas[data-kind="gummy"] {
-  background:url('hero-art/gummy-stage.png') center bottom / contain no-repeat;
-}
 #squadStage .winter-puzzle .workshop-elf {
   pointer-events:none;filter:drop-shadow(0 4px 3px #18135066);
 }
@@ -128,4 +125,37 @@
 @media(max-height:600px) {
   #squadStage:has(.daily-gift:not([hidden])):has(.winter-puzzle:not([hidden])) .lobby-fighter-label {bottom:40px;padding:0 5px}
   #squadStage:has(.daily-gift:not([hidden])) .lobby-fighter-label small {display:none}
+}
+.candy-burst {position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:10000}
+.candy-burst i {position:absolute;left:0;top:0;width:10px;height:15px;border-radius:3px}
+.candy-burst i:nth-child(3n) {width:16px;height:16px;border-radius:50%;background-image:radial-gradient(circle at 30% 28%,white 8%,transparent 18%,#50113955 90%)}
+.candy-burst i:nth-child(3n+1) {width:21px;height:21px;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%)}
+#matchMedal:not([hidden]) {
+  display:inline-block;padding:5px 14px;background:linear-gradient(#fff592,#ffc02b);
+  border:2px solid #fff3aa;border-radius:20px;box-shadow:0 4px #a25214;
+  color:#4b2053;font:1000 14px/1.2 system-ui;letter-spacing:.5px;
+}
+@media(max-height:480px) {
+  #result .result-card {padding:12px}
+  #result .result-card h2 {font-size:36px;margin:6px}
+  #resultDesc {margin:8px auto}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .winter-prize.opened:not(:empty)::before,.winter-prize.opened:not(:empty)::after {
+    content:"";position:absolute;left:50%;bottom:calc(100% + 8px);width:54px;height:38px;
+    transform:translateX(-50%);border-radius:5px;border:2px solid #461139;
+    background:linear-gradient(90deg,transparent 39%,#ffe157 39% 61%,transparent 61%),linear-gradient(#ff4675,#bb1438);
+    animation:gift-box 1.6s both;
+  }
+  .winter-prize.opened:not(:empty)::after {
+    width:62px;height:12px;bottom:calc(100% + 42px);
+    animation-name:gift-lid;
+  }
+  @keyframes gift-box {
+    0% {scale:.5;opacity:0} 16%,75% {scale:1;opacity:1} 100% {opacity:0}
+  }
+  @keyframes gift-lid {
+    0% {opacity:0} 14% {opacity:1} 24% {transform:translate(-50%,0) rotate(-5deg)}
+    65%,100% {opacity:0;transform:translate(40%,-65px) rotate(55deg)}
+  }
 }

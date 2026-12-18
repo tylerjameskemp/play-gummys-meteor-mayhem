@@ -1,9 +1,10 @@
 'use strict';
 window.skinStore=(()=>{
-  const price=10;
-  const wallet=progress.skinStore??={coins:price,owned:[]};
+  const price=5;
+  const wallet=progress.skinStore??={coins:10,owned:[]};
   // Three dye colors per costume, ordered from shadows to highlights.
   const collection={
+    glass:['Ruby Clue','440934','ef2162','fff772'],
     gummy:['Candy Comet','5420b8','ff358b','ffdf69'],
     soldier:['Night Patrol','091746','344599','41ffae'],
     gamer:['Arcade Blaze','631473','ff4930','fff026'],
@@ -35,13 +36,14 @@ window.skinStore=(()=>{
   const name=kind=>collection[kind]?.[0];
   const list=$('#shopSkins'),status=$('#skinNotice');
   function refresh(){
+    window.skinTrios?.refresh();
     $('#skinBalance').textContent=wallet.coins;
     for(const card of list.children){
       const kind=card.dataset.kind,button=card.querySelector('button');
       const locked=!progress.unlocked.includes(kind),bought=owns(kind);
       const equipped=bought&&hero===kind&&window.mayhemPass?.selectedSkin(kind)==='shop';
       button.disabled=locked||equipped||(!bought&&wallet.coins<price);
-      button.textContent=locked?'Hero locked':equipped?'✓ Equipped':bought?'Equip':wallet.coins<price?'Need '+(price-wallet.coins)+' more':'Buy · '+price;
+      button.textContent=locked?'Hero locked':equipped?'✓ Equipped':bought?'Equip':'Buy · '+price;
       button.classList.toggle('priced',!locked&&!bought);
       button.setAttribute('aria-label',name(kind)+' · '+button.textContent+(locked||bought?'':' Skin Coins'));
     }
@@ -59,7 +61,8 @@ window.skinStore=(()=>{
     combatFeedback.celebrate(status);
   }
   function open(){
-    status.textContent='Earn 2 Skin Coins per brawl and 1 extra for a win.';
+    window.skinTrios?.showType('');
+    status.textContent='5 Skin Coins each. Earn 2 per brawl and 1 extra for a win.';
     if(!list.children.length){
       const order=HERO_TYPES.slice().sort((a,b)=>Number(progress.unlocked.includes(b))-Number(progress.unlocked.includes(a)));
       for(const kind of order){
@@ -82,7 +85,10 @@ window.skinStore=(()=>{
     refresh();
   }
   for(const [key,direction] of [['skinPrev',-1],['skinNext',1]]){
-    $('#'+key).onclick=()=>list.scrollBy({left:direction*list.clientWidth*.85,behavior:'smooth'});
+    $('#'+key).onclick=()=>{
+      const row=list.hidden?$('#trioList'):list;
+      row.scrollBy({left:direction*row.clientWidth*.85,behavior:'smooth'});
+    };
   }
   refresh();
   return {open,refresh,owns,name,dyes,wallet};

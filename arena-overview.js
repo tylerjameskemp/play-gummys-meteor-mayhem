@@ -303,6 +303,7 @@ const arenaOverview = (() => {
   function visibleOnMap(actor) {
     if (actor.hp<=0) return false;
     if (watching || sideOf(actor)===0) return true;
+    if(actor.kind==='glass'&&!actor.zombie)return false;
     return grassAt(actor)<0 && Math.abs(actor.x-camera.x)<canvas.width/(2*camera.scale) &&
       Math.abs(actor.y-camera.y)<canvas.height/(2*camera.scale);
   }

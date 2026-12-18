@@ -40,7 +40,7 @@
     face.append(picture);
     label.append(choice,face);
     choices.append(label);
-    portraits.set(id,portrait.src);
+    portraits.set(id,portrait);
   }
 
   function avatarFor(id) {
@@ -51,7 +51,7 @@
     const profile = gummyFriends.getProfile();
     const id = avatarFor(profile?.avatar || (gummyFriends.hasAccount() ? 'gummy' : guestAvatar));
     avatar.parentElement.dataset.heroFace = id;
-    avatar.src = portraits.get(id);
+    avatar.src = portraits.get(id).src;
     name.textContent = profile?.username || (gummyFriends.hasAccount() ? 'My account' : 'Guest');
   }
 

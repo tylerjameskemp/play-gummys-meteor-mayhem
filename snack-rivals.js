@@ -2,6 +2,7 @@
 
 const snackRivals = (() => {
   const kits = {
+    glass: glassMan.kit,
     unicorse: unicorse.kit,
     agent: {name:'Candy Agent', damage:10, interval:2, recharge:12, magazine:3, jawbreakerDamage:30},
     commander: candyCommander.kit,
@@ -56,12 +57,18 @@ const snackRivals = (() => {
     if (kind==='unicorse') shot.radius=11;
     if (kit.shot==='pizza') shot.radius=12;
     shot.color=kind==='teacher'?'#b77742':'#ffda49';
+    if(kind==='glass'){shot.radius=5;shot.color='#8bedff'}
     // Carry one frame of timing overshoot when fire is held.
     const remaining=human?fireTimer:actor.fire;
     return kit.interval+(remaining>-dt?Math.min(0,remaining):0);
   }
 
   function deploy(owner,kind) {
+    if(kind==='glass'){
+      const pane=shoot(owner,owner.angle,owner!==player,kits.glass.windowDamage);
+      pane.snack='glassWindow';pane.color='#affaff';pane.radius=18;
+      return kits.glass.recharge;
+    }
     if (kind==='agent') {
       if (!owner.jawbreakers) {
         owner.jawbreakers=kits.agent.magazine;
@@ -235,6 +242,7 @@ const snackRivals = (() => {
   }
 
   function drawShot(b){
+    if(b.snack==='glassShard'||b.snack==='glassWindow')return glassMan.drawShot(b);
     if(b.snack==='rainbowPoop'){
       ctx.save();ctx.imageSmoothingEnabled=false;
       ctx.drawImage(unicorse.poop,b.x-14,b.y-14,28,28);ctx.restore();return;

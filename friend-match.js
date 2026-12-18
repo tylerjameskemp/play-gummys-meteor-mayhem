@@ -60,7 +60,7 @@ const friendMatch = (()=>{
   const holdMs=90000, silenceMs=1500;
   // Only exchange a roster ID, cosmetic and level. The host calculates HP and all damage.
   function loadout(kind,level,outfit){
-    if(!['pass','winter','frost','shop'].includes(outfit))outfit=undefined;
+    if(!(kind==='glass'&&Object.hasOwn(glassMan.names,outfit))&&!['pass','winter','frost','shop'].includes(outfit)&&!globalThis.skinTrios?.find(kind,outfit))outfit=undefined;
     return HERO_TYPES.includes(kind)
       ? {kind,...(outfit?{outfit}:{}),level:Number.isInteger(level)?clamp(level,1,10):1}
       : {kind:'gummy',level:1};

@@ -715,7 +715,7 @@ const battleFighters = (() => {
     }
     ctx.globalAlpha = grassAt(actor) >= 0 ? .83 : 1;
     const outfit=isPlayer?window.mayhemPass?.selectedSkin(kind):actor.outfit;
-    const dress=image=>!actor.zombie && (outfit==='pass'||outfit==='frost'||outfit==='shop') && window.mayhemPass
+    const dress=image=>!actor.zombie && (outfit==='pass'||outfit==='frost'||outfit==='shop'||window.skinTrios?.find(kind,outfit)) && window.mayhemPass
       ? window.mayhemPass.palette(image,kind,outfit) : image;
     if(kind==='unicorse'){
       const sprite=dress(unicorse.frame(actor,walking));

@@ -28,6 +28,7 @@ window.mayhemPass=(()=>{
   const completed=()=>nextClaim()===length*2;
   // Replace currency slots only. Existing saves keep the rewards already collected.
   const styles={
+    glass:[12,'Amethyst Eye','#933ee6'],
     gummy:[8,'Grape Gummy','#ad44fc'],soldier:[4,'Solar Guard','#ff5722'],
     banana:[11,'Berry Split','#fa3791'],cat:[14,'Royal Velvet','#744cff'],
     commander:[17,'Ocean Captain','#00bfba'],pizzeria:[20,'Blue Steel','#278fff'],
@@ -47,15 +48,21 @@ window.mayhemPass=(()=>{
   const owned=kind=>pass.claimed>=styles[kind]?.[0];
   function selectedSkin(kind){
     if(pass.skins?.[kind])return pass.skins[kind];
+    if(kind==='glass')return 'classic';
     if(owned(kind)&&!pass.off?.[kind])return 'pass';
     return progress.christmas?.owned.includes(kind)?'winter':'classic';
   }
   function skinName(kind,id){
+    const trio=window.skinTrios?.find(kind,id);
+    if(trio)return trio.type+' · '+trio.name;
+    if(kind==='glass'&&glassMan.names[id])return glassMan.names[id];
     return {shop:window.skinStore?.name(kind),classic:'Original',frost:'Frost',pass:styles[kind]?.[1],winter:holiday[kind]}[id];
   }
   function equipped(kind){return selectedSkin(kind)==='pass'}
   function equip(kind,id){
-    if(!progress.unlocked.includes(kind)||!['classic','pass','frost','winter','shop'].includes(id)||
+    const trio=window.skinTrios?.find(kind,id);
+    const hat=kind==='glass'&&Object.hasOwn(glassMan.names,id);
+    if(!progress.unlocked.includes(kind)||(!hat&& (trio?!window.skinTrios.owns(kind,id):!['classic','pass','frost','winter','shop'].includes(id)))||
       (id==='shop'&&!window.skinStore?.owns(kind))||
       (id==='pass'&&!owned(kind))||(id==='winter'&&!progress.christmas?.owned.includes(kind)))return false;
     pass.skins??={};
@@ -81,8 +88,8 @@ window.mayhemPass=(()=>{
   const solarArmor=[[0,12,5,30],[38,49,10,60],[65,169,12,53],[100,255,49,22],[143,255,163,5],[185,255,229,61],[255,255,255,237]];
   const iceArmor=[[0,4,10,35],[42,18,43,108],[92,0,154,228],[153,82,239,255],[255,245,255,255]];
   function tint(canvas,kind,id){
-    if(id!=='pass'&&id!=='frost'&&id!=='shop')return;
-    const dye=id==='shop'?window.skinStore?.dyes[kind]:null;
+    if(id!=='pass'&&id!=='frost'&&id!=='shop'&&!window.skinTrios?.find(kind,id))return;
+    const dye=id==='shop'?window.skinStore?.dyes[kind]:window.skinTrios?.find(kind,id)?.ramp;
     const color=id==='frost'?'#55e4ff':styles[kind]?.[2];
     if(!color)return;
     const rgb=color.slice(1).match(/../g).map(n=>parseInt(n,16));
@@ -118,7 +125,7 @@ window.mayhemPass=(()=>{
   }
   const costumes=new WeakMap();
   function palette(image,kind,id=selectedSkin(kind)){
-    if(id!=='pass'&&id!=='frost'&&id!=='shop')return image;
+    if(id!=='pass'&&id!=='frost'&&id!=='shop'&&!window.skinTrios?.find(kind,id))return image;
     const cached=costumes.get(image);
     if(cached?.kind===kind&&cached.id===id)return cached.sheet;
     const sheet=document.createElement('canvas');
@@ -132,6 +139,10 @@ window.mayhemPass=(()=>{
   }
   function sample(canvas,kind,id,attempt=0){
     if(!canvas)return;
+    if(kind==='glass'){
+      glassMan.paint(canvas,id,192);
+      return;
+    }
     const art=id==='winter'?(window.christmasEvent?.costume?.(kind)??window.christmasEvent?.skin(kind)):battleFighters.appearance({onFoot:false},kind,false);
     if(!art){
       if(attempt<100)requestAnimationFrame(()=>{if(canvas.isConnected)sample(canvas,kind,id,attempt+1)});
@@ -164,16 +175,21 @@ window.mayhemPass=(()=>{
     const choices=['classic','frost','pass'];
     if(holiday[kind])choices.push('winter');
     if(window.skinStore?.name(kind))choices.push('shop');
+    if(kind==='glass')choices.push(...Object.keys(glassMan.names));
+    choices.push(...(window.skinTrios?.choices(kind)||[]));
     for(const id of choices){
+      const trio=window.skinTrios?.find(kind,id);
       const item=document.createElement('button'),preview=document.createElement('canvas');
       const [pos]=styles[kind];
-      const source=id==='pass'&&!owned(kind)?(pos>length?'Pro ':'Pass ')+((pos-1)%length+1):
+      const source=trio&&!window.skinTrios.owns(kind,id)?'Trio Shop':id==='pass'&&!owned(kind)?(pos>length?'Pro ':'Pass ')+((pos-1)%length+1):
         id==='winter'&&!progress.christmas?.owned.includes(kind)?'Christmas':
         id==='shop'&&!window.skinStore.owns(kind)?'Skin Shop':'';
       const label=source||(!progress.unlocked.includes(kind)?'Hero locked':active&&current===id?'✓ Equipped':'Equip');
       item.disabled=!!source||!progress.unlocked.includes(kind);
       item.setAttribute('aria-pressed',String(active&&current===id&&!item.disabled));
-      item.innerHTML='<strong>'+skinName(kind,id)+'</strong><small>'+label+'</small>';
+      const type=trio?trio.icon+' '+trio.type:{classic:'Base',shop:'Shop',pass:'Mayhem',winter:'Holiday',frost:'Ice'}[id]||'Hat';
+      item.innerHTML='<span class="skin-type">'+type+'</span><strong>'+(trio?.name||skinName(kind,id))+'</strong><small>'+label+'</small>';
+      if(trio)item.style.setProperty('--glow',trio.glow);
       item.prepend(preview);list.append(item);sample(preview,kind,id);
       item.onclick=()=>{
         if(!equip(kind,id)){$('#skinStatus').textContent='Could not save. Try again.';return}

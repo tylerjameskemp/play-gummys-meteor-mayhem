@@ -169,7 +169,7 @@ const friendMatch = (()=>{
       const target=closestOpponent(a,90);
       if(!target)return;
       if(taps>=2){takeDamage(target,10,a);sound('slash')}
-      else if(a.special<=0&&!zenSensei.invulnerable(target)){target.stun=20;a.special=12}
+      else if(a.special<=0&&!isInvulnerable(target)){target.stun=20;a.special=12}
     }else if(taps>=4){
       a.onFoot=true;peer.ghost=null;a.shieldUntil=0;
     }else if(taps===3)startTankShield(a);

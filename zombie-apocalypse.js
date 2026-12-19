@@ -101,6 +101,9 @@ const zombieApocalypse = (() => {
   function startRound(usePartners=false, horde=false) {
     const enabled = active();
     hud.hidden = !enabled;
+    // The boss meter lives outside zombieHud and survives a mid-fight exit.
+    bossBar.hidden = true;
+    boss = null;
     withPartners = enabled && usePartners;
     if (!enabled) return;
     const village = !horde && !friendMatch.active && window.christmasEvent?.inVillage();
@@ -114,7 +117,7 @@ const zombieApocalypse = (() => {
     nextWaveAt = time+2;
     guestWindow=-1;
     gateOffset = Math.floor(rand(0,gates.length));
-    outcome = boss = null;
+    outcome = null;
     document.querySelector('.remaining').classList.add('hidden');
     for (const fighter of [player,...enemies]) fighter.lives=startingLives;
     placeSquad(village ? christmasVillage.spawns : survivorSpawns);

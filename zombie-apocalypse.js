@@ -131,7 +131,8 @@ const zombieApocalypse = (() => {
 
   function spawn(isBoss = false) {
     const isFinal=wave===finalRound;
-    const kind = isFinal ? 'gummy' : HERO_TYPES[serial%HERO_TYPES.length];
+    const zombieHeroes=HERO_TYPES.filter(kind=>kind!=='pandas');
+    const kind = isFinal ? 'gummy' : zombieHeroes[serial%zombieHeroes.length];
     const entries=isFinal ? districtGates : gates;
     const [x,y] = isBoss ? bossSpawns[bossNumber-1] : entries[gateIndex(entries)];
     const baseHealth = isBoss ? bossHealth : 24+wave*6;

@@ -483,7 +483,7 @@ const gummyFriends = (() => {
   });
   setProfile(cachedProfile());
   showAccount();
-  if (browserOnline && navigator.onLine && !session && !location.hash.startsWith('#connect=')) {
+  if (browserOnline && navigator.onLine && !session && new URLSearchParams(location.search).get('try')!=='pandas' && !location.hash.startsWith('#connect=')) {
     try { if (!localStorage.getItem(skipKey)) dialog.showModal(); } catch {}
   }
   function syncInBackground(){sync().catch(()=>{});}

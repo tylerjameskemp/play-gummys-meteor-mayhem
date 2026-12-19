@@ -81,6 +81,7 @@ window.squadLobby=(()=>{
     }
     if(canvas.dataset.kind!==kind)return;
     const outfit=canvas.id==='stageHero'?window.mayhemPass?.selectedSkin(kind):canvas.dataset.outfit;
+    if(kind==='pandas')return pandaCubs.paint(canvas);
     if(kind==='glass'){
       glassMan.paint(canvas,outfit,800);
       return;

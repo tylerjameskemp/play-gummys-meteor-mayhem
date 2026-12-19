@@ -64,7 +64,7 @@ window.skinStore=(()=>{
     window.skinTrios?.showType('');
     status.textContent='5 Skin Coins each. Earn 2 per brawl and 1 extra for a win.';
     if(!list.children.length){
-      const order=HERO_TYPES.slice().sort((a,b)=>Number(progress.unlocked.includes(b))-Number(progress.unlocked.includes(a)));
+      const order=HERO_TYPES.filter(kind=>collection[kind]).sort((a,b)=>Number(progress.unlocked.includes(b))-Number(progress.unlocked.includes(a)));
       for(const kind of order){
         const card=document.createElement('article');
         card.dataset.kind=kind;

@@ -2,6 +2,7 @@
 
 const snackRivals = (() => {
   const kits = {
+    pandas: pandaCubs.kit,
     glass: glassMan.kit,
     unicorse: unicorse.kit,
     agent: {name:'Candy Agent', damage:10, interval:2, recharge:12, magazine:3, jawbreakerDamage:30},
@@ -22,6 +23,7 @@ const snackRivals = (() => {
   }
 
   function fire(actor,kind,dt) {
+    if(kind==='pandas')return pandaCubs.fire(actor);
     const kit=kits[kind], human=actor===player;
     if (kind==='agent') {
       if (actor.jawbreakers>0) {
@@ -64,6 +66,7 @@ const snackRivals = (() => {
   }
 
   function deploy(owner,kind) {
+    if(kind==='pandas')return pandaCubs.begin(owner);
     if(kind==='glass'){
       const pane=shoot(owner,owner.angle,owner!==player,kits.glass.windowDamage);
       pane.snack='glassWindow';pane.color='#affaff';pane.radius=18;

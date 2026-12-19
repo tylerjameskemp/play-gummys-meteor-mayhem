@@ -139,6 +139,7 @@ window.mayhemPass=(()=>{
   }
   function sample(canvas,kind,id,attempt=0){
     if(!canvas)return;
+    if(kind==='pandas')return pandaCubs.paint(canvas);
     if(kind==='glass'){
       glassMan.paint(canvas,id,192);
       return;
@@ -172,7 +173,7 @@ window.mayhemPass=(()=>{
       delete portrait.dataset.kind;
       portrait.width=portrait.height=0;
     }else window.squadLobby?.paint(portrait,kind);
-    const choices=['classic','frost','pass'];
+    const choices=styles[kind]?['classic','frost','pass']:['classic'];
     if(holiday[kind])choices.push('winter');
     if(window.skinStore?.name(kind))choices.push('shop');
     if(kind==='glass')choices.push(...Object.keys(glassMan.names));
@@ -180,7 +181,7 @@ window.mayhemPass=(()=>{
     for(const id of choices){
       const trio=window.skinTrios?.find(kind,id);
       const item=document.createElement('button'),preview=document.createElement('canvas');
-      const [pos]=styles[kind];
+      const [pos]=styles[kind]||[];
       const source=trio&&!window.skinTrios.owns(kind,id)?'Trio Shop':id==='pass'&&!owned(kind)?(pos>length?'Pro ':'Pass ')+((pos-1)%length+1):
         id==='winter'&&!progress.christmas?.owned.includes(kind)?'Christmas':
         id==='shop'&&!window.skinStore.owns(kind)?'Skin Shop':'';

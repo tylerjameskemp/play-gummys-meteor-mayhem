@@ -252,6 +252,7 @@ const friendMatch = (()=>{
   function snapshot(peer) {
     const other=[{...player,kind:hero,mech,rockets:rocketsReady,onFoot:!tankMode},...enemies.filter(actor=>actor!==peer.actor)];
     return {
+      knockouts:knockoutFeed.snapshot(),
       feedback:peer.feedback?.splice(0),sequence:++peer.sequence, held:match.remaining, lastCommand:peer.lastCommand, time, player:pick(peer.actor,actorFields), enemies:pack(other,actorFields),
       allies:pack(allies,actorFields), bullets:pack(bullets,shotFields), grenades:pack(grenades,grenadeFields),
       gasStartedAt:meteorGas.startedAt, zombies:pack(meteorGas.zombies,zombieFields),
@@ -303,6 +304,7 @@ const friendMatch = (()=>{
     else match.motion=null;
     match.receivedAt=now;
     time=frame.time;
+    knockoutFeed.receive(frame.knockouts);
     player=frame.player;
     enemies=frame.enemies;
     meteorGas.receive(frame.gasStartedAt,frame.zombies);

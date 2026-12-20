@@ -69,6 +69,9 @@ const hank = (() => {
     ctx.beginPath();ctx.arc(bomb.x,bomb.y,blastRadius,0,TAU);ctx.stroke();
     const hop = Math.sin(Math.PI * Math.min(1, bomb.t/.85)) * 15;
     circle(bomb.x+2,bomb.y+2,8,'#27213955');
+    if(projectileArt.icon(ctx,bomb.color==='#45d8c8'?'aquaBomb':'goldBomb',bomb.x,bomb.y-hop,bomb.t*3)){
+      ctx.restore();return;
+    }
     circle(bomb.x,bomb.y-hop,9,'#382842');
     circle(bomb.x,bomb.y-hop-1,7,bomb.color);
     circle(bomb.x-3,bomb.y-hop-4,2.5,'#fff4c4');

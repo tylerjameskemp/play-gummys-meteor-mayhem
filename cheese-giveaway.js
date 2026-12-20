@@ -43,6 +43,7 @@ const giveaway = (() => {
   function prize(kind,x,y,angle,size=1) {
     ctx.save();
     ctx.translate(x,y); ctx.rotate(angle); ctx.scale(size,size);
+    if(projectileArt.icon(ctx,kind)){ctx.restore();return}
     if (kind==='cash') {
       rr(-11,-6,22,12,2,'#17684d');rr(-10,-6,20,10,2,'#aaf1a0');
       rr(-7,-4,14,6,1,'#4ebc83');circle(0,-1,3,'#d4ffad');
@@ -80,6 +81,7 @@ const giveaway = (() => {
         ctx.save();
         ctx.translate(d.fromX+(d.x-d.fromX)*t,d.fromY+(d.y-d.fromY)*t-20-85*Math.sin(t*Math.PI/2));
         ctx.rotate(.45*t);
+        if(projectileArt.icon(ctx,'suitcase')){ctx.restore();continue}
         rr(-8,-12,16,8,3,'#183c52');rr(-16,-7,32,22,4,'#13527d');
         rr(-14,-6,28,17,3,'#39cfe3');rr(-2,-5,4,16,1,'#ff719f');ctx.restore();
       } else {

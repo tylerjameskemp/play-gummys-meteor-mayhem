@@ -1,0 +1,30 @@
+/* Each row in the artwork is one full-width menu illustration. */
+#lobbyHeroes { --row: 0.4%; }
+#lobbyShop { --row: 33.45%; }
+#friendsLaunch { --row: 66.55%; }
+#snowOpen { --row: 99.6%; }
+#lobby .lobby-nav button:is(#lobbyHeroes,#lobbyShop,#friendsLaunch,#snowOpen) {
+  background-image: linear-gradient(90deg,#0d082f70,transparent 65%),url(icons/lobby-buttons.png);
+  background-size: 100% 100%,100% 410%;
+  background-position: center,center var(--row);
+  background-repeat: no-repeat;
+  text-shadow:0 2px 2px #10082f,0 0 6px #0e082f;
+  justify-content:flex-start;
+  padding-inline: 6% 1%;
+  font:clamp(15px,1.95vw,23px)/1 var(--display);
+  letter-spacing:.025em;
+  text-align:left;
+  gap:4px;
+  border:2px solid #110d34;
+  box-shadow:inset 0 2px #ffffff5c,inset 0 -4px #06022255,0 4px 7px #09072466;
+}
+#lobby .lobby-nav :is(.lobby-icon,.friends-icon) {display:none}
+#lobby .lobby-nav button#snowOpen {
+  font-size:clamp(13px,1.45vw,18px);
+  padding-right:39%;
+  margin:0;
+}
+@media(max-width:680px) {
+  #lobby .lobby-nav button:is(#lobbyHeroes,#lobbyShop,#friendsLaunch) {font-size:clamp(12px,3.6vw,18px)}
+  #lobby .lobby-nav button#snowOpen {font-size:clamp(12px,3.7vw,17px);padding-inline:5% 39%;padding-block:3px;min-height:44px}
+}

@@ -4,7 +4,7 @@ window.christmasEvent = (() => {
   const menu = $('#snowMenu'), shop = $('#snowShop'), play = $('#playVillage');
   const go = document.createElement('button');
   go.id='snowOpen';
-  go.textContent='🎄 Christmas Event';
+  go.textContent='Christmas Event';
   $('.lobby-nav').append(go);
   const tasks = [['Play 3 brawls',3,20],['Get 10 player KOs',10,40],['Defeat 100 zombies',100,60],['Win Zombie Apocalypse twice',2,80]];
   const winter = progress.christmas ??= {owned:[],balance:0,counts:[0,0,0,0]};

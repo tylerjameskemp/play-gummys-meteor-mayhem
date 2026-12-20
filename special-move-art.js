@@ -48,7 +48,7 @@ const moveArt = (() => {
       ctx.beginPath();ctx.arc(0,0,19,-Math.PI/2,-Math.PI/2+Math.PI*g.t);
       ctx.lineWidth=4;ctx.strokeStyle=g.t<.5?'#ff4167':'#ffe474';ctx.stroke();
       ctx.rotate(.18);
-      ctx.drawImage(bear,-13,-16,26,32);
+      if(!projectileArt.icon(ctx,'bear',0,0,0,25))ctx.drawImage(bear,-13,-16,26,32);
       ctx.restore();
       return;
     }
@@ -60,7 +60,7 @@ const moveArt = (() => {
     ctx.beginPath(); ctx.ellipse(2,4,11,4,0,0,TAU); ctx.fill();
     ctx.translate(0,-12-hop);
     ctx.rotate(.24*Math.sin(age*8));
-    ctx.drawImage(bear,-21,-25,42,50);
+    if(!projectileArt.icon(ctx,'bear',0,0,0,39))ctx.drawImage(bear,-21,-25,42,50);
     ctx.restore();
   }
 

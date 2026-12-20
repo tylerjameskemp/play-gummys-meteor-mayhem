@@ -73,6 +73,7 @@ const bomber = (() => {
     const signal=grenade.bomber==='signal';
     const y=grenade.y-7-14*Math.sin(Math.PI*clamp(grenade.t/(signal?.55:.67),0,1));
     circle(grenade.x+2,grenade.y+2,8,'#29244262');
+    if(projectileArt.icon(ctx,signal?'signal':'grenade',grenade.x,y,grenade.t*5))return;
     if(signal) {
       rr(grenade.x-6,y-9,12,18,4,'#ffcd5d');
       rr(grenade.x-4,y-9,8,4,2,'#fff1bb');
@@ -109,7 +110,7 @@ const bomber = (() => {
         ctx.strokeStyle='#ffdd8fc4';
         ctx.beginPath();ctx.arc(bomb.x,bomb.y,bombRadius,0,TAU);ctx.stroke();
         const remaining=bomb.dropAt-time;
-        if(remaining<.27) circle(bomb.x,bomb.y-remaining*260,8,'#8744bb');
+        if(remaining<.27 && !projectileArt.icon(ctx,"airBomb",bomb.x,bomb.y-remaining*260,Math.PI/2)) circle(bomb.x,bomb.y-remaining*260,8,'#8744bb');
       }
       const travel=clamp((time-raid.start-leadTime)/(4*dropInterval),-.9,1.4);
       const offset=(travel*4-2)*spacing;

@@ -29,7 +29,8 @@ window.skinPortraits=(()=>{
   function paint(canvas,kind,id,size=192,stage=false) {
     const winter=id==='winter' && (kind==='gummy'||kind==='tank');
     const card=document.querySelector('[data-hero="'+kind+'"] .roster-portrait');
-    const image=winter?source(stage?'holiday-stage.png':'holiday-portraits.png'):
+    const costume=window.heroCostumes.name(kind,id);
+    const image=costume?source(id+'.webp'):winter?source(stage?'holiday-stage.png':'holiday-portraits.png'):
       kind==='glass'?source('glass.png'):kind==='unicorse'||kind==='pandas'||kind==='doggo'?card:source(kind+'.jpg');
     canvas.dataset.kind=kind;
     canvas.dataset.outfit=id;
@@ -55,7 +56,7 @@ window.skinPortraits=(()=>{
         return;
       }
       g.drawImage(image,0,0,size,size);
-      if(id==='classic'||kind==='pandas')return;
+      if(costume||id==='classic'||kind==='pandas')return;
       const layer=document.createElement('canvas');
       layer.width=layer.height=size;
       const ink=layer.getContext('2d');

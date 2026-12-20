@@ -54,6 +54,7 @@ window.mayhemPass=(()=>{
   }
   function skinName(kind,id){
     const trio=window.skinTrios?.find(kind,id);
+    if(window.heroCostumes.name(kind,id))return window.heroCostumes.name(kind,id);
     if(trio)return trio.type+' · '+trio.name;
     if(kind==='glass'&&glassMan.names[id])return glassMan.names[id];
     return {shop:window.skinStore?.name(kind),classic:'Original',frost:'Frost',pass:styles[kind]?.[1],winter:holiday[kind]}[id];
@@ -62,7 +63,7 @@ window.mayhemPass=(()=>{
   function equip(kind,id){
     const trio=window.skinTrios?.find(kind,id);
     const hat=kind==='glass'&&Object.hasOwn(glassMan.names,id);
-    if(!progress.unlocked.includes(kind)||(!hat&& (trio?!window.skinTrios.owns(kind,id):!['classic','pass','frost','winter','shop'].includes(id)))||
+    if(!progress.unlocked.includes(kind)||(!hat&&!window.heroCostumes.name(kind,id)&& (trio?!window.skinTrios.owns(kind,id):!['classic','pass','frost','winter','shop'].includes(id)))||
       (id==='shop'&&!window.skinStore?.owns(kind))||
       (id==='pass'&&!owned(kind))||(id==='winter'&&!progress.christmas?.owned.includes(kind)))return false;
     pass.skins??={};
@@ -177,6 +178,7 @@ window.mayhemPass=(()=>{
     }else if(window.skinPortraits)window.skinPortraits.paint(portrait,kind,current,640);
     else window.squadLobby?.paint(portrait,kind);
     const choices=styles[kind]?['classic','frost','pass']:['classic'];
+    choices.push(...window.heroCostumes.choices(kind));
     if(holiday[kind])choices.push('winter');
     if(window.skinStore?.name(kind))choices.push('shop');
     if(kind==='glass')choices.push(...Object.keys(glassMan.names));
@@ -191,7 +193,7 @@ window.mayhemPass=(()=>{
       const label=source||(!progress.unlocked.includes(kind)?'Hero locked':active&&current===id?'✓ Equipped':'Equip');
       item.disabled=!!source||!progress.unlocked.includes(kind);
       item.setAttribute('aria-pressed',String(active&&current===id&&!item.disabled));
-      const type=trio?trio.icon+' '+trio.type:{classic:'Base',shop:'Shop',pass:'Mayhem',winter:'Holiday',frost:'Ice'}[id]||'Hat';
+      const type=window.heroCostumes.name(kind,id)?'Included':trio?trio.icon+' '+trio.type:{classic:'Base',shop:'Shop',pass:'Mayhem',winter:'Holiday',frost:'Ice'}[id]||'Hat';
       item.innerHTML='<span class="skin-type">'+type+'</span><strong>'+(trio?.name||skinName(kind,id))+'</strong><small>'+label+'</small>';
       if(trio)item.style.setProperty('--glow',trio.glow);
       item.prepend(preview);list.append(item);sample(preview,kind,id);

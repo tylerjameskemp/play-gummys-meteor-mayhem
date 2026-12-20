@@ -1180,7 +1180,7 @@ function character(o,isPlayer){
    ctx.save();ctx.beginPath();ctx.ellipse(o.x,o.y-3,28,16,0,0,TAU);ctx.clip();ctx.translate(0,depth);
  }
  if(kind!=='glass'){
-   if(kind==='doggo')babyDoggo.draw(o);else if(kind==='pandas')pandaCubs.draw(o);else if(art)battleFighters.draw(o,isPlayer,kind,art);else drawBattleModel(o,isPlayer);
+   if(kind==='doggo')babyDoggo.draw(o,isPlayer);else if(kind==='pandas')pandaCubs.draw(o,isPlayer);else if(art)battleFighters.draw(o,isPlayer,kind,art);else drawBattleModel(o,isPlayer);
  }
  if(submerged)ctx.restore();
  if(kind==='zen')zenSensei.drawEffects(o);

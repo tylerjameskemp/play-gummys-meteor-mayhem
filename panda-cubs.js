@@ -81,7 +81,9 @@ const pandaCubs = (() => {
     if (actor.fire<=0 && dist(actor,target)<=64+target.r) actor.fire=fire(actor)+Math.max(-dt,actor.fire);
   }
 
-  function draw(actor) {
+  function draw(actor,isPlayer) {
+    const outfit=isPlayer?window.mayhemPass?.selectedSkin('pandas'):actor.outfit;
+    const costume=window.heroCostumes.sheet('pandas',outfit,sheet);
     if (!sheet.naturalWidth) return;
     const rush=rushes.get(actor), target=rush?.target;
     const walking=!!rush || time-(actor.lastWalk??-1)<.12;
@@ -108,22 +110,23 @@ const pandaCubs = (() => {
         ctx.beginPath();ctx.arc(0,-12,23,aim-.95,aim+.95);ctx.stroke();
       }
       if (Math.cos(aim)<0) ctx.scale(-1,1);
-      ctx.drawImage(sheet,col*cell,i*cell,cell,cell,-22,stride?-43:-40,44,44);
+      ctx.drawImage(costume.naturalWidth?costume:sheet,col*cell,i*cell,cell,cell,-22,stride?-43:-40,44,44);
       ctx.restore();
     }
   }
   function paint(canvas) {
-    if (!sheet.naturalWidth) {
-      sheet.addEventListener('load',()=>{if(canvas.dataset.kind==='pandas')paint(canvas)},{once:true});
+    const image=window.heroCostumes.sheet('pandas',canvas.dataset.outfit,sheet);
+    if (!image.naturalWidth) {
+      image.addEventListener('load',()=>{if(canvas.dataset.kind==='pandas')paint(canvas)},{once:true});
       canvas.dataset.kind='pandas';
       return;
     }
     canvas.width=canvas.height=512;
-    const brush=canvas.getContext('2d'), cell=sheet.naturalWidth/3;
+    const brush=canvas.getContext('2d'), cell=image.naturalWidth/3;
     for(let i=0;i<4;i++) {
       brush.save();
       if(i%2) {brush.translate(512,0);brush.scale(-1,1)}
-      brush.drawImage(sheet,0,i*cell,cell,cell,0,i<2?10:212,290,290);
+      brush.drawImage(image,0,i*cell,cell,cell,0,i<2?10:212,290,290);
       brush.restore();
     }
   }

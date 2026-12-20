@@ -2,6 +2,7 @@
 
 const snackRivals = (() => {
   const kits = {
+    doggo: babyDoggo.kit,
     pandas: pandaCubs.kit,
     glass: glassMan.kit,
     unicorse: unicorse.kit,
@@ -23,6 +24,7 @@ const snackRivals = (() => {
   }
 
   function fire(actor,kind,dt) {
+    if(kind==='doggo')return babyDoggo.toss(actor,false);
     if(kind==='pandas')return pandaCubs.fire(actor);
     const kit=kits[kind], human=actor===player;
     if (kind==='agent') {
@@ -66,6 +68,7 @@ const snackRivals = (() => {
   }
 
   function deploy(owner,kind) {
+    if(kind==='doggo')return babyDoggo.toss(owner,true);
     if(kind==='pandas')return pandaCubs.begin(owner);
     if(kind==='glass'){
       const pane=shoot(owner,owner.angle,owner!==player,kits.glass.windowDamage);

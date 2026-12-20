@@ -82,11 +82,11 @@
 #skinChoices button[aria-pressed=true] small{background:#7bffdc}
 #heroes .map[data-outfit]{position:relative}
 #heroes .map[data-outfit]::after{content:attr(data-outfit);position:absolute;inset:5px auto auto 5px;opacity:1;pointer-events:none;font:900 11px system-ui;padding:4px 7px;color:#153757;background:#70ffdb;border-radius:6px}
-#detailArt.wearing-skin{background:radial-gradient(ellipse at 50% 55%,#95e7fc,#4a68d7 54%,#221a68)}
+
 #detailArt.wearing-skin #detailPortrait,#detailArt.wearing-skin::after{display:none}
 /* The arena's global canvas rule sets display:block even on hidden canvases. */
 #detailOutfit[hidden]{display:none}
-#detailOutfit:not([hidden]){display:block;height:auto;aspect-ratio:1;width:100%;padding:3%;filter:drop-shadow(0 6px 4px #160b4677)}
+#detailOutfit:not([hidden]){display:block;height:auto;aspect-ratio:1;width:100%;padding:0}
 
 /* Rainbow medallion shared by the wallet, price buttons and results. */
 .skin-coin,#shopSkins button.priced::before{

@@ -80,19 +80,21 @@ window.squadLobby=(()=>{
       canvas.width=canvas.height=384;
     }
     if(canvas.dataset.kind!==kind)return;
-    const outfit=canvas.id==='stageHero'?window.mayhemPass?.selectedSkin(kind):canvas.dataset.outfit;
+    const outfit=canvas.id==='stageHero'?window.mayhemPass?.selectedSkin?.(kind):canvas.dataset.outfit;
+    canvas.dataset.outfit=outfit||'classic';
+    if(kind==='doggo')return babyDoggo.paint(canvas);
     if(kind==='pandas')return pandaCubs.paint(canvas);
     if(kind==='glass'){
       glassMan.paint(canvas,outfit,800);
       return;
     }
     if(outfit==='winter'&&window.mayhemPass){
-      window.mayhemPass.sample(canvas,kind,outfit);
+      window.skinPortraits.paint(canvas,kind,outfit,800,true);
       return;
     }
-    const dress=()=>window.mayhemPass?.tint(canvas,kind,outfit);
+    const dress=()=>window.mayhemPass?.tint?.(canvas,kind,outfit);
     if(kind==='gummy'||kind==='soldier'){
-      const card=kind==='gummy'?gummyCard:soldierCard;
+      const card=window.localPortraitImages?window.skinPortraits.source(kind+'.jpg'):(kind==='gummy'?gummyCard:soldierCard);
       if(!card.naturalWidth){
         if(!attempt)card.addEventListener('load',()=>paint(canvas,kind,1),{once:true});
         return;
@@ -117,7 +119,7 @@ window.squadLobby=(()=>{
       }
       if(!attempt){
         image.addEventListener('load',()=>paint(canvas,kind,1),{once:true});
-        if(!image.src)image.src='hero-art/'+file+'.png';
+        if(!image.src)image.src=window.localPortraitImages?.[file+'.png']||'hero-art/'+file+'.png';
       }
     }
     const art=battleFighters.appearance({},kind,false);

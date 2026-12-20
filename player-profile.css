@@ -37,7 +37,8 @@
   border-radius: 8px;
   background: #231832;
 }
-.profile-face img {
+.profile-face :is(img,canvas) {
+  height:auto;
   display: block;
   position: absolute;
   width: var(--face-zoom, 315%);
@@ -161,3 +162,4 @@
 }
 .profile-face[data-hero-face="unicorse"] { --face-x: -29%; --face-y: -29%; --face-zoom: 230%; image-rendering: pixelated; }
 .heroes-grid .map.locked[data-hero="unicorse"] .roster-portrait { filter: none; }
+.profile-face[data-hero-face="doggo"] { --face-y: -29%; --face-zoom: 185%; }

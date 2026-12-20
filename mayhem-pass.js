@@ -76,6 +76,7 @@ window.mayhemPass=(()=>{
     return true;
   }
   function badges(){
+    window.refreshSkinBadges?.();
     for(const kind of HERO_TYPES){
       const card=document.querySelector('[data-hero="'+kind+'"]');
       if(!card?.dataset)continue;
@@ -102,7 +103,7 @@ window.mayhemPass=(()=>{
       const r=d[i],g=d[i+1],b=d[i+2];
       // The soldier's olive fabric and leather are warm, just like his face.
       // Preserve peach highlights, then shade the gear with a separate ramp.
-      if(kind==='soldier'||dye){
+      if(kind==='soldier'||dye||id==='frost'){
         if(kind!=='unicorse'&&r>100&&r>g&&g>b&&g-b<(r-g)*.79&&b>r*.18)continue;
         const light=.30*r+.59*g+.11*b;
         const ramp=dye||(id==='frost'?iceArmor:solarArmor);
@@ -139,6 +140,7 @@ window.mayhemPass=(()=>{
   }
   function sample(canvas,kind,id,attempt=0){
     if(!canvas)return;
+    if(window.skinPortraits)return window.skinPortraits.paint(canvas,kind,id);
     if(kind==='pandas')return pandaCubs.paint(canvas);
     if(kind==='glass'){
       glassMan.paint(canvas,id,192);
@@ -172,7 +174,8 @@ window.mayhemPass=(()=>{
     if(portrait.hidden){
       delete portrait.dataset.kind;
       portrait.width=portrait.height=0;
-    }else window.squadLobby?.paint(portrait,kind);
+    }else if(window.skinPortraits)window.skinPortraits.paint(portrait,kind,current,640);
+    else window.squadLobby?.paint(portrait,kind);
     const choices=styles[kind]?['classic','frost','pass']:['classic'];
     if(holiday[kind])choices.push('winter');
     if(window.skinStore?.name(kind))choices.push('shop');
@@ -344,3 +347,4 @@ window.mayhemPass=(()=>{
   return {finish,reset,hit,equipped,palette,selectedSkin,wardrobe,sample,tint,equip};
 })();
 window.squadLobby?.refresh();
+window.refreshSkinBadges?.();

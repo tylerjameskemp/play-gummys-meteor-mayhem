@@ -47,11 +47,34 @@
     return portraits.has(id) ? id : 'gummy';
   }
 
+  function outfitBadge(picture,id) {
+    const outfit=window.mayhemPass?.selectedSkin?.(id)||'classic';
+    const face=picture.parentElement;
+    let overlay=face.querySelector('canvas');
+    if(outfit==='classic'){
+      overlay?.remove();
+      return;
+    }
+    if(!overlay){
+      overlay=document.createElement('canvas');
+      overlay.setAttribute('aria-hidden','true');
+      face.append(overlay);
+    }
+    if(overlay.dataset.kind!==id||overlay.dataset.outfit!==outfit)
+      window.skinPortraits.paint(overlay,id,outfit,384);
+  }
+  window.refreshSkinBadges=()=>{
+    renderBadge();
+    for(const face of choices.querySelectorAll('.profile-face'))
+      outfitBadge(face.querySelector('img'),face.dataset.heroFace);
+  };
+
   function renderBadge() {
     const profile = gummyFriends.getProfile();
     const id = avatarFor(profile?.avatar || (gummyFriends.hasAccount() ? 'gummy' : guestAvatar));
     avatar.parentElement.dataset.heroFace = id;
     avatar.src = portraits.get(id).src;
+    outfitBadge(avatar,id);
     name.textContent = profile?.username || (gummyFriends.hasAccount() ? 'My account' : 'Guest');
   }
 

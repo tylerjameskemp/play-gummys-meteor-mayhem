@@ -231,7 +231,7 @@ const friendMatch = (()=>{
     'vampireSuper','vampireBiteUntil','vampireBiteAngle','bomberThrow','bomberAngle','bomberThrowUntil',
     'onlineName','pet','swing','enemy','stun','mech','spawnUntil','grassTime','shieldUntil','rapidUntil','webTimer','yaw','gasTickAt','lives','reviveAt'];
   const zombieFields=[...actorFields,'zombie','swipeUntil','riseUntil','boss','shielded','openUntil','slamAt'];
-  const shotFields=['life','weapon','control','enemy','x','y','vx','vy','radius','originX','originY','color','rocket','bobType','snack','padIndex','dude','hankRound','prize'];
+  const shotFields=['dogToy','life','weapon','control','enemy','x','y','vx','vy','radius','originX','originY','color','rocket','bobType','snack','padIndex','dude','hankRound','prize'];
   const grenadeFields=['x','y','t','bomber','color','gummy','hankBomb','bobBomb','dude','attachedTo'];
   const effectFields=['x','y','r','t','life','max','color','pixel','w','h'];
   // Keep clocks exact. Subpixel precision is enough for drawing moving objects.

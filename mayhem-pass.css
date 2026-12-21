@@ -140,3 +140,21 @@
 #trioList button:disabled{background:#241241;color:#fff;opacity:1}
 #trioList button.priced::before{content:'✦';display:inline-block;border-radius:50%;background:conic-gradient(#ff4771,#ffcf33,#92f748,#30e7d9,#4c89ff,#ca58ff,#ff4771);width:1.25em;line-height:1.25;color:white;border:2px solid #fff;margin-right:7px}
 @media(max-width:580px){#trioType{display:grid;grid-template-columns:repeat(4,1fr)}#trioType button{font-size:10px;padding:2px}#skinStatus{font-size:10px;max-width:74%}#skinChoices button{font-size:11px}}
+
+#skinExchange {
+  display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:center;
+  gap:10px;margin:12px auto;padding:10px 14px 13px;max-width:800px;
+  border:1px solid #a377ee;border-radius:15px;background:#1a103eaa;
+}
+#skinExchange strong,#skinExchange button {display:flex;align-items:center;justify-content:center;gap:7px}
+#skinExchange strong {font:900 16px system-ui;padding:0 8px}
+#skinExchange button {min-height:44px;padding:4px;font-size:clamp(14px,2vw,19px)}
+#skinExchange button:disabled {background:#463763;color:#e5d9ff;cursor:default;box-shadow:none}
+#skinExchange img,#skinExchange button i {width:24px;height:24px;object-fit:contain;font:20px/24px system-ui}
+#tradeResult {grid-column:1/-1;color:#fff09a;font:800 14px system-ui}
+#tradeResult:empty {display:none}
+@media(max-width:720px){
+  #skinExchange {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 5px 10px}
+  #skinExchange strong {grid-column:1/-1;margin-bottom:4px}
+  #skinExchange button {flex-direction:column;gap:3px;font-size:13px}
+}

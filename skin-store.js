@@ -35,6 +35,33 @@ window.skinStore=(()=>{
   const owns=kind=>wallet.owned.includes(kind);
   const name=kind=>collection[kind]?.[0];
   const list=$('#shopSkins'),status=$('#skinNotice');
+  const rates={coins:50,gems:5,trophies:12};
+  const receipt=$('#tradeResult');
+  function refreshTrades(){
+    for(const [currency,cost] of Object.entries(rates)){
+      $('#trade-'+currency).disabled=!(progress[currency]>=cost);
+    }
+  }
+  for(const [currency,cost] of Object.entries(rates)){
+    const button=$('#trade-'+currency),price=cost+' '+currency;
+    button.querySelector('span').textContent=price;
+    button.setAttribute('aria-label','Trade '+price+' for 1 Skin Coin');
+    button.onclick=()=>{
+      if(!(progress[currency]>=cost))return;
+      progress[currency]-=cost;
+      wallet.coins++;
+      if(!saveProgress()){
+        progress[currency]+=cost;
+        wallet.coins--;
+        receipt.textContent='Could not save. Nothing was spent.';
+        return;
+      }
+      refreshShop();
+      refresh();
+      receipt.textContent='−'+price+' → +1 Skin Coin · You have '+wallet.coins;
+    };
+  }
+  refreshTrades();
   function refresh(){
     window.skinTrios?.refresh();
     $('#skinBalance').textContent=wallet.coins;
@@ -61,6 +88,8 @@ window.skinStore=(()=>{
     combatFeedback.celebrate(status);
   }
   function open(){
+    receipt.textContent='';
+    refreshTrades();
     window.skinTrios?.showType('');
     status.textContent='5 Skin Coins each. Earn 2 per brawl and 1 extra for a win.';
     if(!list.children.length){
@@ -91,5 +120,5 @@ window.skinStore=(()=>{
     };
   }
   refresh();
-  return {open,refresh,owns,name,dyes,wallet};
+  return {open,refresh,refreshTrades,owns,name,dyes,wallet};
 })();

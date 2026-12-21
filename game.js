@@ -340,6 +340,7 @@ $('#lobbyHeroLevel').textContent = 'Level '+(progress.levels[hero]||1);
 window.squadLobby?.refresh();
 $('#shopHero').textContent=heroName+' · LVL '+(progress.levels[hero]||1);
 $('#selectedHeroName').textContent=heroName;$('#selectedHeroRarity').textContent=HERO_RARITY[hero].toUpperCase()+' · LEVEL '+(progress.levels[hero]||1);$('#setupHero').textContent=heroName;$('#heroesCount').textContent=progress.unlocked.filter(h=>HERO_TYPES.includes(h)).length+' / '+HERO_TYPES.length+' UNLOCKED';$('#heroesTrophies').textContent='🏆 '+progress.trophies;$('#walletTrophies').textContent=progress.trophies;
+window.skinStore?.refreshTrades();
 $('#walletCoins').textContent=progress.coins;
 $('#walletGems').textContent=progress.gems;
 
